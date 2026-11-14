@@ -1,0 +1,25 @@
+name: tuition_mobile_app
+description: "A new Flutter project."
+publish_to: "none" # Remove this line if you wish to publish to pub.dev
+
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.8.1
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  supabase_flutter: ^2.8.0 # Latest Supabase Flutter SDK
+  flutter_secure_storage: ^9.0.0 # For secure token caching if needed
+  provider: ^6.1.2 # Or riverbloc/flutter_bloc depending on your preferred state management
+  intl: ^0.19.0 # For date formatting (session calendars, payment dates)
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true
