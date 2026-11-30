@@ -1,0 +1,2 @@
+-- Reserved for synthetic local development fixtures after schema migrations.
+-- Never include real student, guardian or financial records.
