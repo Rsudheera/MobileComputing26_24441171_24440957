@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell($f = \"$env:LOCALAPPDATA\\\\Pub\\\\Cache\\\\hosted\\\\pub.dev\\\\supabase_flutter-2.15.4\\\\lib\\\\src\\\\supabase.dart\"; Select-String -Path $f -Pattern \"publishableKey|anonKey|Deprecated\" -Context 0,1 | Select-Object -First 20 | ForEach-Object { \"$\\($_.LineNumber\\): $\\($_.Line.Trim\\(\\)\\)\" })",
+      "PowerShell(dart format lib test)",
+      "PowerShell(flutter analyze)",
+      "PowerShell(flutter test)",
+      "PowerShell($g = \"$env:LOCALAPPDATA\\\\Pub\\\\Cache\\\\hosted\\\\pub.dev\\\\gotrue-2.25.0\\\\lib\\\\src\\\\types\"; Select-String -Path \"$g\\\\user.dart\" -Pattern \"const User\\\\\\(\" -Context 0,26 | ForEach-Object { $_.Line; $_.Context.PostContext }; Write-Output \"---\"; Select-String -Path \"$g\\\\session.dart\" -Pattern \"Session\\\\\\(\\\\{\" -Context 0,10 | ForEach-Object { $_.Line; $_.Context.PostContext }; Write-Output \"---\"; Select-String -Path \"$g\\\\auth_state.dart\" -Pattern \"AuthState\\\\\\(\" | ForEach-Object { $_.Line })",
+      "PowerShell(flutter test 2>&1)"
+    ],
+    "additionalDirectories": [
+      "c:\\Users\\Ruwan\\Documents\\personnal-projects\\tuition_mobile_app\\lib"
+    ]
+  }
+}
