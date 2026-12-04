@@ -43,3 +43,7 @@ Follow the [hosted authentication baseline](../docs/authentication.md) and [Post
 ## Session lifecycle and recovery (AUTH-03)
 
 See [session and recovery runbook](../docs/session-recovery.md) and [session smoke tests](tests/postman/auth-03-session.postman_collection.json). Use a dedicated confirmed test identity; manual email recovery and client integration remain separate.
+
+## Authorization foundation (AUTH-04)
+
+Review [authorization contract](../docs/authorization.md), [SQL candidate](drafts/auth-04-authorization.sql) and [rollback-only SQL assertions](tests/auth-04-foundation.sql). Draft SQL is not a deployed migration; apply only through the reviewed migration-aware workflow and reconcile the assigned version. No direct client table access until AUTH-05.
