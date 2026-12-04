@@ -35,3 +35,7 @@ The retained config.toml targets PostgreSQL 17 and is not runtime-validated. Whe
 SET-03 does not implement application tables, authentication workflows, permissions or RLS policies. Those remain AUTH-02/04/05, INS-02 and subsequent tasks. GraphQL supports authorized reads; protected transactions remain server-side. Keep introspection settings and hosted Auth controls subject to security review. Do not populate live data until security and release gates pass.
 
 See [design documents](../docs/README.md) for the requirements. Notification providers and credentials are deferred.
+
+## Authentication setup (AUTH-02)
+
+Follow the [hosted authentication baseline](../docs/authentication.md) and [Postman smoke tests](tests/postman/auth-02.postman_collection.json). Hosted dashboard settings and synthetic HTTP tests require manual verification; no tenant permissions are granted by login alone.
