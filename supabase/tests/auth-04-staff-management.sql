@@ -31,7 +31,9 @@ begin
  perform set_config('request.jwt.claim.sub',b::text,true);
  perform set_config('request.jwt.claims',jsonb_build_object('sub',b,'role','authenticated','is_anonymous',false)::text,true);
  if app_private.is_active_member(ia) then raise exception 'Invitation granted access'; end if;
- if app_private.accept_staff_invitation(ia)<>staff or not app_private.is_active_member(ia) then raise exception 'Acceptance failed'; end if;
+ -- Separate mutation and stable read into distinct SQL statements (snapshot visibility).
+ if app_private.accept_staff_invitation(ia)<>staff then raise exception 'Acceptance returned wrong membership'; end if;
+ if not app_private.is_active_member(ia) then raise exception 'Acceptance did not activate membership'; end if;
  begin
    perform app_private.manage_staff(ia,b,'GRANT','PAYMENT_RECORD','Self grant');
    raise exception 'Staff escalated';
