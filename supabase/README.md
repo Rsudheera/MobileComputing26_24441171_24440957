@@ -39,3 +39,7 @@ See [design documents](../docs/README.md) for the requirements. Notification pro
 ## Authentication setup (AUTH-02)
 
 Follow the [hosted authentication baseline](../docs/authentication.md) and [Postman smoke tests](tests/postman/auth-02.postman_collection.json). Hosted dashboard settings and synthetic HTTP tests require manual verification; no tenant permissions are granted by login alone.
+
+## Session lifecycle and recovery (AUTH-03)
+
+See [session and recovery runbook](../docs/session-recovery.md) and [session smoke tests](tests/postman/auth-03-session.postman_collection.json). Use a dedicated confirmed test identity; manual email recovery and client integration remain separate.
