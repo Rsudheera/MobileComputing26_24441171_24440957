@@ -1,0 +1,265 @@
+{
+  "info": {
+    "name": "AUTH-03 — Session lifecycle smoke tests",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Run once locally, all requests in order, dedicated disposable confirmed account only. Logout revokes this session. Use private local credentials; no persistent tokens. Password recovery and actual expiry are separate manual tests in docs/session-recovery.md."
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://gbyvposqacszorbagsuy.supabase.co"
+    },
+    {
+      "key": "publishableKey",
+      "value": ""
+    },
+    {
+      "key": "sessionEmail",
+      "value": ""
+    },
+    {
+      "key": "sessionPassword",
+      "value": ""
+    },
+    {
+      "key": "sessionAccessToken",
+      "value": ""
+    },
+    {
+      "key": "sessionRefreshToken",
+      "value": ""
+    },
+    {
+      "key": "sessionUserId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "01 — Login dedicated account",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/v1/token?grant_type=password",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{sessionEmail}}\",\n  \"password\": \"{{sessionPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "['sessionAccessToken','sessionRefreshToken','sessionUserId'].forEach(k=>pm.variables.unset(k));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Session token pair returned',function(){pm.response.to.have.status(200);const b=pm.response.json();pm.expect(b.access_token).to.be.a('string').and.not.empty;pm.expect(b.refresh_token).to.be.a('string').and.not.empty;pm.variables.set('sessionAccessToken',b.access_token);pm.variables.set('sessionRefreshToken',b.refresh_token);});",
+              "if(pm.response.code===200){pm.variables.set('sessionUserId',pm.response.json().user.id);}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 — Verify user",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{sessionAccessToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/v1/user"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Authenticated identity accepted',function(){pm.response.to.have.status(200);pm.expect(pm.response.json().id).to.eql(pm.variables.get('sessionUserId'));});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 — Refresh session",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/v1/token?grant_type=refresh_token",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"refresh_token\": \"{{sessionRefreshToken}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const previous=pm.variables.get('sessionRefreshToken');",
+              "pm.test('Session token pair returned',function(){pm.response.to.have.status(200);const b=pm.response.json();pm.expect(b.access_token).to.be.a('string').and.not.empty;pm.expect(b.refresh_token).to.be.a('string').and.not.empty;pm.variables.set('sessionAccessToken',b.access_token);pm.variables.set('sessionRefreshToken',b.refresh_token);});",
+              "pm.test('Refresh token rotates',function(){pm.expect(pm.variables.get('sessionRefreshToken')).not.to.eql(previous);});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 — Verify refreshed user",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{sessionAccessToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/v1/user"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Authenticated identity accepted',function(){pm.response.to.have.status(200);pm.expect(pm.response.json().id).to.eql(pm.variables.get('sessionUserId'));});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 — Logout current session",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{sessionAccessToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/v1/logout?scope=local"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Logout accepted',function(){pm.expect([200,204]).to.include(pm.response.code);});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 — Revoked refresh rejected",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/v1/token?grant_type=refresh_token",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"refresh_token\": \"{{sessionRefreshToken}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Revoked refresh rejected without token',function(){pm.expect([400,401,403]).to.include(pm.response.code);pm.expect(pm.response.json().access_token).to.be.undefined;});",
+              "['sessionAccessToken','sessionRefreshToken','sessionUserId'].forEach(k=>pm.variables.unset(k));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
