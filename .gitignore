@@ -49,6 +49,8 @@ supabase/.temp/
 supabase/.branches/
 supabase/.env
 supabase/.env.*
+!supabase/.env.example
+!supabase/.env.*.example
 
 # Local databases / dumps
 *.sqlite
