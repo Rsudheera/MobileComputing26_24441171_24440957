@@ -24,7 +24,7 @@ Hosted Supabase is the default backend for Phase 1 development. Local Supabase C
 3. Prepare SQL migration changes under supabase/migrations in a task-specific branch and obtain review before applying. Coordinate the shared database change with both developers.
 4. Apply reviewed SQL through a migration-aware Supabase management integration or controlled migration runner. Record the actual migration version returned, reconcile it with the Git filename and verify history. If using the dashboard SQL editor for exceptional manual DDL, explicitly reconcile history before further migration work; running SQL alone is not equivalent to recording migration history.
 5. Verify database results, RLS with restricted roles and two tenants when relevant, and advisor findings; record evidence in the PR and tracker. Do not edit previously applied migrations.
-6. SET-04 defines separate environment configuration and secret handling, staging/production isolation and promotion gates. No additional paid resources without approval.
+6. See the [SET-04 environment and release runbook](../docs/environments.md) for environment configuration, secret handling, staging/production isolation and promotion gates. No additional paid resources without approval.
 
 ## Optional local setup (deferred)
 

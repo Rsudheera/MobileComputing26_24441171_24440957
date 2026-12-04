@@ -17,7 +17,7 @@ Private monorepo for the multi-tenant tuition institute administration system. P
 
 Clone this repository and check out `develop`. Follow [CONTRIBUTING.md](CONTRIBUTING.md). Application scaffolding and environment setup are separate SET-02 and SET-04 tasks. SET-03 uses the shared hosted Supabase development project; local Supabase CLI and Docker are optional and deferred (DEC-05, 4 December 2026). See [backend setup](supabase/README.md). This repository does not yet build or deploy a complete application.
 
-Copy the appropriate example configuration when the relevant application is initialized. Never commit real credentials, student records or private production data.
+See [SET-04 environment and release runbook](docs/environments.md). Copy the appropriate named example configuration when the relevant application is initialized. Never commit real credentials, student records or private production data.
 
 ## Design baseline
 

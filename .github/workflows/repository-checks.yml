@@ -32,3 +32,6 @@ jobs:
                 echo "::error::Potential local secret file tracked: $file"; exit 1 ;;
             esac
           done < <(git ls-files -z)
+
+      - name: Validate environment templates and migration filenames
+        run: python3 scripts/check-environment-templates.py
