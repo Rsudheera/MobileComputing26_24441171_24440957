@@ -1,0 +1,15 @@
+# INS-02 — Institute registration backend
+
+SRS v1.1 section 5 INS-01–04: verified registration contact and terms acceptance, unique institute identifier, isolated workspace, automatic approval in test phase, no institute subscription billing, no duplicate requests. Uses existing institutes, memberships, audit_events and RLS.
+
+## MVP API
+POST /rest/v1/rpc/register_institute with publishable apikey and Authorization: Bearer <user access token>. JSON:
+```json
+{"request_id":"<UUID persisted across retry>","institute_name":"Synthetic Tuition Centre","contact_person":"Synthetic Owner","contact_email":"<verified signed-in email>","contact_phone":"+94700000000","institute_address":"Synthetic address","institute_timezone":"Asia/Colombo","terms_accepted":true}
+```
+Return JSON {institute_id, institute_code, membership_id, status:"ACTIVE"}. This is a transactional RPC, not direct table INSERT. GraphQL remains the normal query path; this narrow REST RPC is proposed for atomic writes. Public wrapper SECURITY INVOKER delegates to private SECURITY DEFINER with explicit authenticated grant, empty search_path and auth.uid() checks. Keep app_private unexposed. Check live session ID, non-anonymous confirmed email matching contact email, account ban, terms flag, required fields, phone E.164 format (not phone verification), valid PostgreSQL timezone. No client-controlled owner ID, status or institute code. Contact verification uses existing verified auth email; no separate mailbox workflow or phone OTP. Terms version/content not yet supplied; UI must show applicable terms before sending true. No signup settings changed.
+
+Same caller + same request UUID + same normalized payload returns original result (only while active owner); changed payload rejected. Private ledger stores SHA-256 fingerprint, not duplicate plaintext contact fields. Client must generate and persist key before sending, reuse across retries; different keys represent separate registrations (multiple institutes allowed), not fuzzy duplicate detection. Per-user transaction advisory lock, DB unique constraints, full UUID-derived code (INS- plus 32 uppercase hex characters). This code format is a technical proposal. Institute, owner membership, audit and ledger insert atomically; no billing or manual approval.
+
+## Verification
+PR review, migration-aware deploy, reconcile assigned version. Run rollback SQL test with existing disposable confirmed account and live session; no real data, no token committed. Test validation, same-key retry, changed-key payload conflict, distinct institute codes, owner RLS visibility, audit and missing session/anon rejection. SQL simulated claims do not establish actual HTTP JWT security. After deployment run Postman with verified test account, private variables, synthetic data; confirm app_private excluded from exposed API schemas before client integration. Test real JWT and cross-tenant read before real data. Rate limiting and terms version, actual onboarding signup and redirects, UI integration and owner profile edits remain follow-ups (AUTH-02/INS-01/INS-03). No new resources or plan upgrade.
