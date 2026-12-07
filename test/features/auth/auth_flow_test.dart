@@ -7,6 +7,18 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tuition_mobile_app/app.dart';
 import 'package:tuition_mobile_app/features/auth/data/auth_repository.dart';
 
+import 'package:tuition_mobile_app/features/institute/data/institute_context_repository.dart';
+import 'package:tuition_mobile_app/features/institute/data/models/institute_context.dart';
+
+class FakeInstituteSource implements InstituteContextSource {
+  @override
+  Future<List<InstituteContext>> load(String userId) async => [
+    InstituteContext(id: 'test-institute', code: 'TEST', name: 'Test institute',
+      timezone: 'Asia/Colombo', membershipId: 'test-membership',
+      role: InstituteRole.ownerAdmin, grants: const {}),
+  ];
+}
+
 /// In-memory stand-in for Supabase auth.
 class FakeAuthRepository implements AuthRepository {
   FakeAuthRepository({User? signedInUser}) : _user = signedInUser;
@@ -67,12 +79,12 @@ User fakeUser(String email) => User(
   createdAt: '2026-01-01T00:00:00Z',
 );
 
-const welcomeText = 'Welcome to School Management System';
+const welcomeText = 'Test institute';
 
 Finder field(String label) => find.widgetWithText(TextFormField, label);
 
 Future<void> pumpApp(WidgetTester tester, FakeAuthRepository repo) async {
-  await tester.pumpWidget(TuitionApp(authRepository: repo));
+  await tester.pumpWidget(TuitionApp(authRepository: repo, instituteSource: FakeInstituteSource()));
   await tester.pumpAndSettle();
 }
 
@@ -97,7 +109,7 @@ void main() {
     );
 
     expect(find.text(welcomeText), findsOneWidget);
-    expect(find.text('Complete your school details.'), findsOneWidget);
+    expect(find.textContaining('Owner administrator'), findsOneWidget);
   });
 
   testWidgets('login validates fields before calling Supabase', (tester) async {
@@ -198,7 +210,9 @@ void main() {
       FakeAuthRepository(signedInUser: fakeUser('admin@school.lk')),
     );
 
-    await tester.tap(find.byTooltip('Log out'));
+    await tester.tap(find.byTooltip('Account menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Log out'));
     await tester.pumpAndSettle();
 
     expect(find.text('Welcome back'), findsOneWidget);

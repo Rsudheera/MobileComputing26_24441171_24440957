@@ -11,9 +11,10 @@ import 'package:tuition_mobile_app/features/auth/data/auth_repository.dart';
 import 'package:tuition_mobile_app/features/auth/presentation/providers/auth_provider.dart';
 
 class TuitionApp extends StatefulWidget {
-  const TuitionApp({super.key, required this.authRepository});
+  const TuitionApp({super.key, required this.authRepository, this.instituteSource});
 
   final AuthRepository authRepository;
+  final InstituteContextSource? instituteSource;
 
   @override
   State<TuitionApp> createState() => _TuitionAppState();
@@ -23,7 +24,7 @@ class _TuitionAppState extends State<TuitionApp> {
   late final AuthProvider _authProvider = AuthProvider(widget.authRepository);
   late final GoRouter _router = createAppRouter(_authProvider);
   late final InstituteProvider _instituteProvider = InstituteProvider(
-    InstituteContextRepository(Supabase.instance.client),
+    widget.instituteSource ?? InstituteContextRepository(Supabase.instance.client),
   );
 
   @override

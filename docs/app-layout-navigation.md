@@ -1,0 +1,5 @@
+# MOB-04 — Main application layout and navigation
+
+Preserves MOB-03 authentication, institute selection and refresh gates. Shell uses local tab state under existing /home GoRouter route. Mobile NavigationBar below 800 logical pixels; NavigationRail at 800+, extended at 1100+. Existing theme follows system. Institute switch resets shell state. No fake data or business writes; classes, students and scan are explicit placeholders, More shows permitted planned modules. Classes are visible to active members for future read access; owner-only writes remain backend enforced. Students and scan visibility use enrolment and payment/attendance grants respectively. No new dependencies.
+
+Run flutter pub get, dart format lib/core/navigation lib/features/home test/institute_navigation_test.dart, flutter analyze, flutter test, flutter run. Verify phone and wide browser, light/dark, navigation, logout, refresh, institute switch and staff permissions. Tab selection resets on access refresh; browser deep links and persistent tab state are deferred. No compilation or hosted tests performed by assistant.
