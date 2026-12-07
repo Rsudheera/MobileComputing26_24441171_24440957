@@ -63,7 +63,9 @@ class InstituteProvider extends ChangeNotifier {
 
   void select(String id) {
     if (_state != InstituteLoadState.ready ||
-        !_items.any((i) => i.id == id)) return;
+        !_items.any((i) => i.id == id)) {
+      return;
+    }
     _selectedId = id;
     notifyListeners();
   }
