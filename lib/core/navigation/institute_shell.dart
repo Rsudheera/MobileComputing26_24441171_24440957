@@ -45,18 +45,29 @@ class _InstituteShellState extends State<InstituteShell> {
           actions: [
             IconButton(tooltip: 'Refresh access', onPressed: widget.onRefresh,
               icon: const Icon(Icons.refresh)),
-            PopupMenuButton<String>(
-              tooltip: 'Account menu',
-              onSelected: (value) {
-                if (value == 'switch') widget.onSwitch?.call();
-                if (value == 'logout') widget.onSignOut();
-              },
-              itemBuilder: (context) => [
+            MenuAnchor(
+              builder: (context, controller, child) => IconButton(
+                tooltip: 'Account menu',
+                icon: const Icon(Icons.account_circle_outlined),
+                onPressed: () {
+                  if (controller.isOpen) {
+                    controller.close();
+                  } else {
+                    controller.open();
+                  }
+                },
+              ),
+              menuChildren: [
                 if (widget.onSwitch != null)
-                  const PopupMenuItem(value: 'switch', child: Text('Switch institute')),
-                const PopupMenuItem(value: 'logout', child: Text('Log out')),
+                  MenuItemButton(
+                    onPressed: widget.onSwitch,
+                    child: const Text('Switch institute'),
+                  ),
+                MenuItemButton(
+                  onPressed: widget.onSignOut,
+                  child: const Text('Log out'),
+                ),
               ],
-              icon: const Icon(Icons.account_circle_outlined),
             ),
           ],
         ),
