@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../data/dashboard_repository.dart';
 import 'package:provider/provider.dart';
 import 'package:tuition_mobile_app/core/widgets/app_snack_bar.dart';
 import 'package:tuition_mobile_app/features/auth/data/auth_repository.dart';
@@ -98,6 +99,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     return InstituteShell(
       key: ValueKey(active.id),
       institute: active,
+      dashboardSource: context.read<DashboardSource?>(),
       onRefresh: provider.refresh,
       onSignOut: _signOut,
       onSwitch: provider.institutes.length > 1 ? provider.clearSelection : null,

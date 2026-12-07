@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:tuition_mobile_app/features/home/data/dashboard_repository.dart';
+import 'package:tuition_mobile_app/features/home/presentation/widgets/dashboard_summary.dart';
 import 'package:tuition_mobile_app/features/institute/data/models/institute_context.dart';
 import 'institute_destinations.dart';
 
 class InstituteShell extends StatefulWidget {
   const InstituteShell({
     super.key, required this.institute, required this.email,
-    required this.onRefresh, required this.onSignOut, this.onSwitch,
+    required this.onRefresh, required this.onSignOut, this.onSwitch, this.dashboardSource,
   });
   final InstituteContext institute;
   final String email;
+  final DashboardSource? dashboardSource;
   final VoidCallback onRefresh, onSignOut;
   final VoidCallback? onSwitch;
 
@@ -129,7 +132,8 @@ class _InstituteShellState extends State<InstituteShell> {
                   onTap: () => _select(d),
                 )),
             const SizedBox(height: 16),
-            const Text('Live dashboard statistics will be added in MOB-05.'),
+            DashboardSummary(source: widget.dashboardSource,
+              instituteId: institute.id, timezone: institute.timezone),
           ] else if (_selected == InstituteDestination.more) ...[
             Text('Account and institute', style: theme.textTheme.titleLarge),
             ListTile(leading: const Icon(Icons.person_outline),
