@@ -1,3 +1,4 @@
+import 'package:tuition_mobile_app/features/classes/data/class_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:tuition_mobile_app/features/home/data/dashboard_repository.dart';
 import 'package:go_router/go_router.dart';
@@ -12,11 +13,12 @@ import 'package:tuition_mobile_app/features/auth/data/auth_repository.dart';
 import 'package:tuition_mobile_app/features/auth/presentation/providers/auth_provider.dart';
 
 class TuitionApp extends StatefulWidget {
-  const TuitionApp({super.key, required this.authRepository, this.instituteSource, this.dashboardSource});
+  const TuitionApp({super.key, required this.authRepository, this.instituteSource, this.dashboardSource, this.classSource});
 
   final AuthRepository authRepository;
   final InstituteContextSource? instituteSource;
   final DashboardSource? dashboardSource;
+  final ClassSource? classSource;
 
   @override
   State<TuitionApp> createState() => _TuitionAppState();
@@ -31,6 +33,9 @@ class _TuitionAppState extends State<TuitionApp> {
 
   late final DashboardSource? _dashboardSource = widget.dashboardSource ??
       (widget.instituteSource == null ? DashboardRepository(Supabase.instance.client) : null);
+
+  late final ClassSource? _classSource = widget.classSource ??
+      (widget.instituteSource == null ? ClassRepository(Supabase.instance.client) : null);
 
   @override
   void initState() {
@@ -56,6 +61,7 @@ class _TuitionAppState extends State<TuitionApp> {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
+        Provider<ClassSource?>.value(value: _classSource),
         Provider<DashboardSource?>.value(value: _dashboardSource),
         ChangeNotifierProvider<AuthProvider>.value(value: _authProvider),
         ChangeNotifierProvider<InstituteProvider>.value(value: _instituteProvider),

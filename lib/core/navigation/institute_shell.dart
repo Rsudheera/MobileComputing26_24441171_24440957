@@ -1,3 +1,5 @@
+import 'package:tuition_mobile_app/features/classes/data/class_repository.dart';
+import 'package:tuition_mobile_app/features/classes/presentation/class_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:tuition_mobile_app/features/home/data/dashboard_repository.dart';
 import 'package:tuition_mobile_app/features/home/presentation/widgets/dashboard_summary.dart';
@@ -7,11 +9,12 @@ import 'institute_destinations.dart';
 class InstituteShell extends StatefulWidget {
   const InstituteShell({
     super.key, required this.institute, required this.email,
-    required this.onRefresh, required this.onSignOut, this.onSwitch, this.dashboardSource,
+    required this.onRefresh, required this.onSignOut, this.onSwitch, this.dashboardSource, this.classSource,
   });
   final InstituteContext institute;
   final String email;
   final DashboardSource? dashboardSource;
+  final ClassSource? classSource;
   final VoidCallback onRefresh, onSignOut;
   final VoidCallback? onSwitch;
 
@@ -103,6 +106,10 @@ class _InstituteShellState extends State<InstituteShell> {
 
   Widget _page(BuildContext context) {
     final institute = widget.institute;
+    if (_selected == InstituteDestination.classes && widget.classSource != null) {
+      return ClassScreen(key: ValueKey(institute.id), source: widget.classSource!,
+        instituteId: institute.id, canManage: institute.isOwner);
+    }
     final theme = Theme.of(context);
     return Center(child: ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 900),
@@ -127,7 +134,8 @@ class _InstituteShellState extends State<InstituteShell> {
               if (d != InstituteDestination.home && d != InstituteDestination.more)
                 Card(child: ListTile(
                   leading: Icon(d.icon), title: Text(d.label),
-                  subtitle: const Text('Module under development'),
+                  subtitle: Text(d == InstituteDestination.classes && widget.classSource != null
+                      ? 'Manage class catalogue' : 'Module under development'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => _select(d),
                 )),

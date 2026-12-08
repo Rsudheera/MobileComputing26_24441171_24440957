@@ -1,3 +1,4 @@
+import 'package:tuition_mobile_app/features/classes/data/class_repository.dart';
 import 'package:flutter/material.dart';
 import '../../data/dashboard_repository.dart';
 import 'package:provider/provider.dart';
@@ -99,6 +100,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     return InstituteShell(
       key: ValueKey(active.id),
       institute: active,
+      classSource: context.read<ClassSource?>(),
       dashboardSource: context.read<DashboardSource?>(),
       onRefresh: provider.refresh,
       onSignOut: _signOut,
