@@ -1,3 +1,4 @@
+import 'package:tuition_mobile_app/features/classes/data/fee_repository.dart';
 import 'package:tuition_mobile_app/features/classes/presentation/class_screen.dart';
 import 'package:tuition_mobile_app/features/classes/data/class_repository.dart';
 import 'package:flutter/material.dart';
@@ -23,6 +24,8 @@ class InstituteShell extends StatefulWidget {
 }
 
 class _InstituteShellState extends State<InstituteShell> {
+  late final FeeSource? _feeSource = widget.classSource is ClassRepository
+      ? FeeRepository((widget.classSource as ClassRepository).client) : null;
   InstituteDestination _selected = InstituteDestination.home;
 
   @override
@@ -108,7 +111,8 @@ class _InstituteShellState extends State<InstituteShell> {
     final institute = widget.institute;
     if (_selected == InstituteDestination.classes && widget.classSource != null) {
       return ClassScreen(key: ValueKey(institute.id), source: widget.classSource!,
-        instituteId: institute.id, canManage: institute.isOwner);
+        instituteId: institute.id, canManage: institute.isOwner,
+        timezone: institute.timezone, feeSource: _feeSource);
     }
     final theme = Theme.of(context);
     return Center(child: ConstrainedBox(
