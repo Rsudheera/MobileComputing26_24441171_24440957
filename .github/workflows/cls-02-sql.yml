@@ -48,7 +48,8 @@ jobs:
             echo "Applying baseline: $migration"
             psql_ci -1 < "supabase/migrations/$migration"
           done
-          psql_ci -1 < supabase/drafts/cls-02-class-operations.sql
+          # Execute the tracked migration exactly once, not the historical draft.
+          psql_ci -1 < supabase/migrations/20261209112826_cls_02_class_operations.sql
       - name: Run rollback-only class operation assertions
         shell: bash
         env:
