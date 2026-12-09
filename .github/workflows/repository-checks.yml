@@ -1,9 +1,9 @@
 name: Repository checks
 on:
   pull_request:
-    branches: [develop, main]
+    branches: [develop, main, 'develop/merge']
   push:
-    branches: [develop, main]
+    branches: [develop, main, 'develop/merge', 'integration/backend-mobile']
 permissions:
   contents: read
 jobs:
@@ -35,3 +35,28 @@ jobs:
 
       - name: Validate environment templates and migration filenames
         run: python3 scripts/check-environment-templates.py
+
+  flutter:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: false
+      - name: Print toolchain versions
+        run: flutter --version
+      - name: Create non-secret test configuration
+        shell: bash
+        run: |
+          printf '%s\n' 'SUPABASE_URL=https://example.invalid' 'SUPABASE_PUBLISHABLE_KEY=test-placeholder-key' > .env
+          git check-ignore .env
+      - name: Resolve dependencies
+        run: flutter pub get
+      - name: Static analysis
+        run: flutter analyze
+      - name: Unit and widget tests
+        run: flutter test
