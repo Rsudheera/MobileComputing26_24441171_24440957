@@ -50,8 +50,8 @@ jobs:
           done
           # Execute the tracked migration exactly once, not the historical draft.
           psql_ci -1 < supabase/migrations/20261209112826_cls_02_class_operations.sql
-          # Review candidate for the next migration; do not apply to hosted development yet.
-          psql_ci -1 < supabase/drafts/cls-02-recurring-session-generation.sql
+          # Execute the reconciled recurrence migration exactly once.
+          psql_ci -1 < supabase/migrations/20261209122535_cls_02_recurring_session_generation.sql
       - name: Run rollback-only class operation assertions
         shell: bash
         env:
