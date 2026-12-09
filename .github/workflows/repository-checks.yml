@@ -1,0 +1,37 @@
+name: Repository checks
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+permissions:
+  contents: read
+jobs:
+  structure:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify baseline files
+        shell: bash
+        run: |
+          set -euo pipefail
+          for file in README.md CONTRIBUTING.md .gitignore .env.example apps/mobile/README.md apps/admin-web/README.md supabase/README.md docs/README.md scripts/README.md .github/pull_request_template.md; do
+            test -f "$file"
+          done
+          for dir in supabase/migrations supabase/functions supabase/tests; do
+            test -d "$dir"
+          done
+      - name: Reject tracked local environment files
+        shell: bash
+        run: |
+          set -euo pipefail
+          while IFS= read -r -d '' file; do
+            case "${file##*/}" in
+              .env.example|.env.*.example) ;;
+              .env|.env.*|*.pem|*.key|*.jks|*.keystore|key.properties)
+                echo "::error::Potential local secret file tracked: $file"; exit 1 ;;
+            esac
+          done < <(git ls-files -z)
+
+      - name: Validate environment templates and migration filenames
+        run: python3 scripts/check-environment-templates.py

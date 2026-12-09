@@ -1,0 +1,227 @@
+{
+  "info": {
+    "name": "AUTH-02 — Development Auth smoke tests",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Use private local variables or Postman Vault-backed settings for test credentials. Run against development only. Do not export live tokens. Positive login stores accessToken in transient collection-run variables only; for manual requests provide a private local accessToken. No service-role key."
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://gbyvposqacszorbagsuy.supabase.co"
+    },
+    {
+      "key": "publishableKey",
+      "value": ""
+    },
+    {
+      "key": "testEmail",
+      "value": ""
+    },
+    {
+      "key": "testPassword",
+      "value": ""
+    },
+    {
+      "key": "accessToken",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "01 — Password login",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/v1/token?grant_type=password",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{testEmail}}\",\n  \"password\": \"{{testPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.unset('accessToken');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Login succeeds with a session', function () { pm.response.to.have.status(200); const b = pm.response.json(); pm.expect(b.access_token).to.be.a('string').and.not.empty; pm.expect(b.user.id).to.be.a('string').and.not.empty; pm.variables.set('accessToken', b.access_token); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 — Authenticated user",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/v1/user"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('User identity accepted', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().id).to.be.a('string').and.not.empty; });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 — Authenticated GraphQL",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/graphql/v1",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"query\": \"{ __typename }\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('GraphQL query succeeds without errors', function () { pm.response.to.have.status(200); const b = pm.response.json(); pm.expect(b.errors).to.be.undefined; pm.expect(b.data.__typename).to.eql('Query'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 — Invalid password",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/v1/token?grant_type=password",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{testEmail}}\",\n  \"password\": \"intentionally-invalid-AUTH02-password-2026\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Invalid credentials rejected without session', function () { pm.expect([400,401]).to.include(pm.response.code); pm.expect(pm.response.json().access_token).to.be.undefined; });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 — Invalid JWT",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer invalid-token"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/v1/user"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Invalid JWT rejected', function () { pm.expect([401,403]).to.include(pm.response.code); });",
+              "pm.variables.unset('accessToken');"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
