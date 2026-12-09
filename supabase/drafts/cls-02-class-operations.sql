@@ -49,6 +49,7 @@ begin
  update public.classes set archived_at=now(),updated_at=now() where id=cid;
  after_state:=jsonb_build_object('archived',true);
  elsif operation='SET_MONTHLY_FEE' then
+ if coalesce(payload->>'effective_from','') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' then raise exception 'Invalid fee effective date' using errcode='22023'; end if;
  effective:=(payload->>'effective_from')::date; amount_value:=(payload->>'amount')::numeric; due_day:=(payload->>'due_day')::integer;
  if effective is null or effective<(now() at time zone tz)::date or amount_value is null or amount_value<=0 or amount_value>9999999999.99 or amount_value<>round(amount_value,2) or due_day is null or due_day not between 1 and 31 then raise exception 'Invalid fee configuration' using errcode='22023'; end if;
  if exists(select 1 from public.class_fee_settings x where x.institute_id=target_institute_id and x.class_id=cid and x.effective_from>=effective) then raise exception 'Fee versions must be appended chronologically' using errcode='22023'; end if;
@@ -57,6 +58,8 @@ begin
  insert into public.class_fee_settings(institute_id,class_id,amount,fee_cycle,due_date_rule,effective_from,created_by_membership_id) values(target_institute_id,cid,amount_value,'MONTHLY',jsonb_build_object('day',due_day),effective,actor) returning id into rid;
  select to_jsonb(x) into after_state from public.class_fee_settings x where x.id=rid;
  elsif operation='SET_SCHEDULE' then
+ if coalesce(payload->>'effective_from','') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' then raise exception 'Invalid timetable effective date' using errcode='22023'; end if;
+ if coalesce(payload->>'start_local_time','') !~ '^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9]([.][0-9]{1,6})?)?$' or coalesce(payload->>'end_local_time','') !~ '^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9]([.][0-9]{1,6})?)?$' then raise exception 'Invalid local timetable time' using errcode='22023'; end if;
  effective:=(payload->>'effective_from')::date; dow:=(payload->>'weekday')::integer; st:=(payload->>'start_local_time')::time; en:=(payload->>'end_local_time')::time; venue:=btrim(payload->>'venue_name');
  if effective is null or effective<(now() at time zone tz)::date or dow is null or dow not between 1 and 7 or st is null or en is null or en<=st or venue is null or length(venue) not between 1 and 200 then raise exception 'Invalid timetable' using errcode='22023'; end if;
  if payload->>'replace_rule_id' is not null then
@@ -77,7 +80,7 @@ begin
  end if;
  if operation in ('CREATE_SESSION','RESCHEDULE_SESSION') then
  -- Require explicit offset or Z; no client/server timezone ambiguity.
- if coalesce(payload->>'starts_at','') !~ '(Z|[+-][0-9]{2}:[0-9]{2})$' or coalesce(payload->>'ends_at','') !~ '(Z|[+-][0-9]{2}:[0-9]{2})$' then raise exception 'Explicit timestamp offset required' using errcode='22023'; end if;
+ if coalesce(payload->>'starts_at','') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]([.][0-9]{1,6})?(Z|[+-][0-9]{2}:[0-9]{2})$' or coalesce(payload->>'ends_at','') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]([.][0-9]{1,6})?(Z|[+-][0-9]{2}:[0-9]{2})$' then raise exception 'Invalid session timestamp' using errcode='22023'; end if;
  starts:=(payload->>'starts_at')::timestamptz; ends:=(payload->>'ends_at')::timestamptz; venue:=btrim(payload->>'venue_name'); local_day:=(starts at time zone tz)::date;
  if not isfinite(starts) or not isfinite(ends) or starts<=now() or ends<=starts or venue is null or length(venue) not between 1 and 200 or (ends at time zone tz)::date<>local_day then raise exception 'Invalid future session' using errcode='22023'; end if;
  if exists(select 1 from public.sessions x where x.institute_id=target_institute_id and x.status in ('SCHEDULED','COMPLETED') and (s.id is null or x.id<>s.id) and x.starts_at<ends and x.ends_at>starts and (x.class_id=cid or lower(btrim(x.venue_name))=lower(venue))) then raise exception 'Session conflict' using errcode='23P01'; end if;
