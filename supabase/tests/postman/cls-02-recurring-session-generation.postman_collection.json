@@ -1,0 +1,1688 @@
+{
+  "info": {
+    "name": "CLS-02.8 — Development recurring session HTTP regression",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Run only after reviewed recurrence RPC is deployed to development. One iteration, all requests, existing private synthetic integration environment, explicit allowFixtureCreation=YES. Creates unique synthetic class and retains archived session history. Stop on failure; do not delete records. Do not export credentials or use production/service-role keys."
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const required=[\"publishableKey\",\"ownerAEmail\",\"ownerAPassword\",\"ownerBEmail\",\"ownerBPassword\",\"staffEmail\",\"staffPassword\",\"ownerAInstituteId\",\"ownerBInstituteId\"];const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+          "if(pm.environment.get(\"baseUrl\")!==\"https://gbyvposqacszorbagsuy.supabase.co\"||pm.environment.get(\"allowFixtureCreation\")!==\"YES\"||required.some(k=>!pm.environment.get(k))||!uuid.test(pm.environment.get(\"ownerAInstituteId\"))||!uuid.test(pm.environment.get(\"ownerBInstituteId\"))){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.skipRequest();throw new Error(\"Development-only environment and explicit fixture opt-in required\");}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Login Owner A",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/v1/token?grant_type=password",
+        "body": {
+          "mode": "raw",
+          "raw": "{{cls02LoginBody}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set(\"cls02Ready\",\"NO\");[\"A\",\"B\",\"S\"].forEach(x=>{pm.variables.unset(\"cls02Token\"+x);pm.variables.unset(\"cls02User\"+x);});",
+              "[\"cls02Class\",\"cls02Rule\",\"cls02Session\",\"cls02Replacement\",\"cls02ForeignClass\"].forEach(k=>pm.variables.unset(k));",
+              "const tag=pm.variables.replaceIn(\"{{$guid}}\").replace(/-/g,\"\").slice(0,16).toUpperCase();",
+              "pm.variables.set(\"cls02Code\",\"CLS02-\"+tag);pm.variables.set(\"cls02Venue\",\"CLS02 synthetic \"+tag);",
+              "const local=new Date(Date.now()+19800000);",
+              "function day(n){const d=new Date(Date.UTC(local.getUTCFullYear(),local.getUTCMonth(),local.getUTCDate()+n));return d.toISOString().slice(0,10);}",
+              "pm.variables.set(\"cls02Day\",day(7));pm.variables.set(\"cls02Next\",day(8));pm.variables.set(\"cls02Later\",day(37));",
+              "const email=pm.environment.get(\"ownerAEmail\"), password=pm.environment.get(\"ownerAPassword\");if(!email||!password){pm.execution.skipRequest();throw new Error(\"Missing local test credentials\");}pm.variables.set(\"cls02LoginBody\",JSON.stringify({email,password}));",
+              "[\"recFirst\",\"recSecond\",\"recThird\",\"recReplacement\",\"recManual\"].forEach(k=>pm.variables.unset(k));",
+              "const monday=7+((8-local.getUTCDay())%7);",
+              "[[\"recFrom\",monday],[\"recSecondDay\",monday+7],[\"recThirdDay\",monday+14],[\"recTo\",monday+21],[\"recReplacementDay\",monday+8],[\"recConflictDay\",monday+28],[\"recConflictEnd\",monday+35],[\"recTooFar\",monday+91]].forEach(([k,n])=>pm.variables.set(k,day(n)));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();requireOk(pm.response.code===200&&typeof b.access_token===\"string\"&&!!b.user?.id,\"Owner A login passed\");pm.variables.set(\"cls02TokenA\",b.access_token);pm.variables.set(\"cls02UserA\",b.user.id);pm.variables.unset(\"cls02LoginBody\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Login Owner B",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/v1/token?grant_type=password",
+        "body": {
+          "mode": "raw",
+          "raw": "{{cls02LoginBody}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const email=pm.environment.get(\"ownerBEmail\"), password=pm.environment.get(\"ownerBPassword\");if(!email||!password){pm.execution.skipRequest();throw new Error(\"Missing local test credentials\");}pm.variables.set(\"cls02LoginBody\",JSON.stringify({email,password}));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();requireOk(pm.response.code===200&&typeof b.access_token===\"string\"&&!!b.user?.id,\"Owner B login passed\");pm.variables.set(\"cls02TokenB\",b.access_token);pm.variables.set(\"cls02UserB\",b.user.id);pm.variables.unset(\"cls02LoginBody\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Login Restricted staff",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/v1/token?grant_type=password",
+        "body": {
+          "mode": "raw",
+          "raw": "{{cls02LoginBody}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const email=pm.environment.get(\"staffEmail\"), password=pm.environment.get(\"staffPassword\");if(!email||!password){pm.execution.skipRequest();throw new Error(\"Missing local test credentials\");}pm.variables.set(\"cls02LoginBody\",JSON.stringify({email,password}));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();requireOk(pm.response.code===200&&typeof b.access_token===\"string\"&&!!b.user?.id,\"Restricted staff login passed\");pm.variables.set(\"cls02TokenS\",b.access_token);pm.variables.set(\"cls02UserS\",b.user.id);pm.variables.unset(\"cls02LoginBody\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Confirm synthetic institute A",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/institutes?id=eq.{{ownerAInstituteId}}&select=id,name,timezone,status"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();requireOk(pm.response.code===200&&Array.isArray(b)&&b.length===1&&b[0].id===pm.environment.get(\"ownerAInstituteId\")&&b[0].name.startsWith(\"Synthetic integration ownerA \")&&b[0].timezone===\"Asia/Colombo\"&&b[0].status===\"ACTIVE\",\"Correct synthetic institute A\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Confirm synthetic institute B",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenB}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/institutes?id=eq.{{ownerBInstituteId}}&select=id,name,timezone,status"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();requireOk(pm.response.code===200&&Array.isArray(b)&&b.length===1&&b[0].id===pm.environment.get(\"ownerBInstituteId\")&&b[0].name.startsWith(\"Synthetic integration ownerB \")&&b[0].timezone===\"Asia/Colombo\"&&b[0].status===\"ACTIVE\",\"Correct synthetic institute B\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify membership A",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/institute_memberships?institute_id=eq.{{ownerAInstituteId}}&user_id=eq.{{cls02UserA}}&select=id,role,status"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();requireOk(pm.response.code===200&&Array.isArray(b)&&b.length===1&&b[0].role===\"OWNER_ADMIN\"&&b[0].status===\"ACTIVE\",\"Expected active membership A\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify membership B",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenB}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/institute_memberships?institute_id=eq.{{ownerBInstituteId}}&user_id=eq.{{cls02UserB}}&select=id,role,status"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();requireOk(pm.response.code===200&&Array.isArray(b)&&b.length===1&&b[0].role===\"OWNER_ADMIN\"&&b[0].status===\"ACTIVE\",\"Expected active membership B\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify membership S",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenS}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/institute_memberships?institute_id=eq.{{ownerAInstituteId}}&user_id=eq.{{cls02UserS}}&select=id,role,status"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();requireOk(pm.response.code===200&&Array.isArray(b)&&b.length===1&&b[0].role===\"ADMIN_STAFF\"&&b[0].status===\"ACTIVE\",\"Expected active membership S\");",
+              "requireOk(pm.environment.get(\"ownerAInstituteId\")!==pm.environment.get(\"ownerBInstituteId\")&&new Set([pm.variables.get(\"cls02UserA\"),pm.variables.get(\"cls02UserB\"),pm.variables.get(\"cls02UserS\")]).size===3,\"Distinct institutes and identities\");pm.variables.set(\"cls02Ready\",\"YES\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Owner B positive class read",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenB}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/classes?institute_id=eq.{{ownerBInstituteId}}&class_code=eq.TEST-SCI-B&select=id,institute_id"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();requireOk(pm.response.code===200&&Array.isArray(b)&&b.length===1,\"Known B fixture exists\");pm.variables.set(\"cls02ForeignClass\",b[0].id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create unique synthetic recurrence class",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/class_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"CREATE_CLASS\",\n  \"payload\": {\n    \"class_code\": \"{{cls02Code}}\",\n    \"name\": \"Synthetic CLS-02 recurrence\",\n    \"subject\": \"Mathematics\",\n    \"capacity\": 30\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&typeof b.id===\"string\"&&b.operation===\"CREATE_CLASS\",\"Create unique synthetic recurrence class\");",
+              "pm.variables.set(\"cls02Class\",b.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "No timetable produces zero sessions",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/class_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"GENERATE_SESSIONS\",\n  \"payload\": {\n    \"class_id\": \"{{cls02Class}}\",\n    \"from_date\": \"{{recFrom}}\",\n    \"to_date\": \"{{recTo}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&typeof b.id===\"string\"&&b.operation===\"GENERATE_SESSIONS\"&&(b.id===pm.variables.get(\"cls02Class\")&&b.created_count===0&&b.skipped_existing_count===0&&Array.isArray(b.session_ids)&&b.session_ids.length===0),\"No timetable produces zero sessions\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Deny restricted staff generation",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenS}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/class_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"GENERATE_SESSIONS\",\n  \"payload\": {\n    \"class_id\": \"{{cls02Class}}\",\n    \"from_date\": \"{{recFrom}}\",\n    \"to_date\": \"{{recTo}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code>=400&&pm.response.code<500&&b.code===\"42501\",\"Deny restricted staff generation\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Deny foreign owner generation",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenB}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/class_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"GENERATE_SESSIONS\",\n  \"payload\": {\n    \"class_id\": \"{{cls02Class}}\",\n    \"from_date\": \"{{recFrom}}\",\n    \"to_date\": \"{{recTo}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code>=400&&pm.response.code<500&&b.code===\"42501\",\"Deny foreign owner generation\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Deny foreign class ID",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/class_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"GENERATE_SESSIONS\",\n  \"payload\": {\n    \"class_id\": \"{{cls02ForeignClass}}\",\n    \"from_date\": \"{{recFrom}}\",\n    \"to_date\": \"{{recTo}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code>=400&&pm.response.code<500&&b.code===\"22023\",\"Deny foreign class ID\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject relative date",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/class_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"GENERATE_SESSIONS\",\n  \"payload\": {\n    \"class_id\": \"{{cls02Class}}\",\n    \"from_date\": \"tomorrow\",\n    \"to_date\": \"{{recTo}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code>=400&&pm.response.code<500&&b.code===\"22023\",\"Reject relative date\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject 91-day range",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/class_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"GENERATE_SESSIONS\",\n  \"payload\": {\n    \"class_id\": \"{{cls02Class}}\",\n    \"from_date\": \"{{recFrom}}\",\n    \"to_date\": \"{{recTooFar}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code>=400&&pm.response.code<500&&b.code===\"22023\",\"Reject 91-day range\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Configure Monday timetable",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/class_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"SET_SCHEDULE\",\n  \"payload\": {\n    \"class_id\": \"{{cls02Class}}\",\n    \"weekday\": 1,\n    \"start_local_time\": \"16:00\",\n    \"end_local_time\": \"18:00\",\n    \"venue_name\": \"{{cls02Venue}}\",\n    \"effective_from\": \"{{recFrom}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&typeof b.id===\"string\"&&b.operation===\"SET_SCHEDULE\",\"Configure Monday timetable\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Generate three Mondays",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/class_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"GENERATE_SESSIONS\",\n  \"payload\": {\n    \"class_id\": \"{{cls02Class}}\",\n    \"from_date\": \"{{recFrom}}\",\n    \"to_date\": \"{{recTo}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&typeof b.id===\"string\"&&b.operation===\"GENERATE_SESSIONS\"&&(b.id===pm.variables.get(\"cls02Class\")&&b.created_count===3&&b.skipped_existing_count===0&&b.skipped_past_count===0&&Array.isArray(b.session_ids)&&new Set(b.session_ids).size===3),\"Generate three Mondays\");",
+              "[\"recFirst\",\"recSecond\",\"recThird\"].forEach((k,i)=>pm.variables.set(k,b.session_ids[i]));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Repeat without duplicates",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/class_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"GENERATE_SESSIONS\",\n  \"payload\": {\n    \"class_id\": \"{{cls02Class}}\",\n    \"from_date\": \"{{recFrom}}\",\n    \"to_date\": \"{{recTo}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&typeof b.id===\"string\"&&b.operation===\"GENERATE_SESSIONS\"&&(b.created_count===0&&b.skipped_existing_count===3&&b.session_ids.length===0),\"Repeat without duplicates\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify dates and local time conversion",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/sessions?class_id=eq.{{cls02Class}}&select=id,session_date,starts_at,ends_at,status&order=starts_at.asc"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&Array.isArray(b)&&(b.length===3&&[\"recFrom\",\"recSecondDay\",\"recThirdDay\"].every((k,i)=>b[i].session_date===pm.variables.get(k)&&b[i].status===\"SCHEDULED\"&&new Date(b[i].starts_at).toISOString()===pm.variables.get(k)+\"T10:30:00.000Z\"&&new Date(b[i].ends_at).toISOString()===pm.variables.get(k)+\"T12:30:00.000Z\")),\"Verify dates and local time conversion\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Cancel first occurrence",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/class_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"CANCEL_SESSION\",\n  \"payload\": {\n    \"class_id\": \"{{cls02Class}}\",\n    \"session_id\": \"{{recFirst}}\",\n    \"reason\": \"Synthetic recurrence cancellation\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&typeof b.id===\"string\"&&b.operation===\"CANCEL_SESSION\",\"Cancel first occurrence\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reschedule second occurrence",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/class_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"RESCHEDULE_SESSION\",\n  \"payload\": {\n    \"class_id\": \"{{cls02Class}}\",\n    \"session_id\": \"{{recSecond}}\",\n    \"starts_at\": \"{{recReplacementDay}}T16:00:00+05:30\",\n    \"ends_at\": \"{{recReplacementDay}}T18:00:00+05:30\",\n    \"venue_name\": \"{{cls02Venue}}\",\n    \"reason\": \"Synthetic recurrence reschedule\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&typeof b.id===\"string\"&&b.operation===\"RESCHEDULE_SESSION\",\"Reschedule second occurrence\");",
+              "pm.variables.set(\"recReplacement\",b.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Do not recreate cancelled or rescheduled originals",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/class_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"GENERATE_SESSIONS\",\n  \"payload\": {\n    \"class_id\": \"{{cls02Class}}\",\n    \"from_date\": \"{{recFrom}}\",\n    \"to_date\": \"{{recTo}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&typeof b.id===\"string\"&&b.operation===\"GENERATE_SESSIONS\"&&(b.created_count===0&&b.skipped_existing_count===3&&b.session_ids.length===0),\"Do not recreate cancelled or rescheduled originals\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify retained original and replacement history",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/sessions?class_id=eq.{{cls02Class}}&select=id,status,rescheduled_from_session_id"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&Array.isArray(b)&&(b.length===4&&b.some(x=>x.id===pm.variables.get(\"recFirst\")&&x.status===\"CANCELLED\")&&b.some(x=>x.id===pm.variables.get(\"recSecond\")&&x.status===\"RESCHEDULED\")&&b.some(x=>x.id===pm.variables.get(\"recReplacement\")&&x.status===\"SCHEDULED\"&&x.rescheduled_from_session_id===pm.variables.get(\"recSecond\"))),\"Verify retained original and replacement history\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create later overlapping manual session",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/class_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"CREATE_SESSION\",\n  \"payload\": {\n    \"class_id\": \"{{cls02Class}}\",\n    \"starts_at\": \"{{recConflictDay}}T16:30:00+05:30\",\n    \"ends_at\": \"{{recConflictDay}}T17:30:00+05:30\",\n    \"venue_name\": \"{{cls02Venue}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&typeof b.id===\"string\"&&b.operation===\"CREATE_SESSION\",\"Create later overlapping manual session\");",
+              "pm.variables.set(\"recManual\",b.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject entire batch with a later conflict",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/class_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"GENERATE_SESSIONS\",\n  \"payload\": {\n    \"class_id\": \"{{cls02Class}}\",\n    \"from_date\": \"{{recTo}}\",\n    \"to_date\": \"{{recConflictEnd}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code>=400&&pm.response.code<500&&b.code===\"23P01\",\"Reject entire batch with a later conflict\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify earlier free occurrence was rolled back",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/sessions?class_id=eq.{{cls02Class}}&session_date=eq.{{recTo}}&select=id"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&Array.isArray(b)&&(b.length===0),\"Verify earlier free occurrence was rolled back\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Foreign owner cannot read generated sessions",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenB}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/sessions?class_id=eq.{{cls02Class}}&select=id"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&Array.isArray(b)&&(b.length===0),\"Foreign owner cannot read generated sessions\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Cancel third original",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/class_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"CANCEL_SESSION\",\n  \"payload\": {\n    \"class_id\": \"{{cls02Class}}\",\n    \"session_id\": \"{{recThird}}\",\n    \"reason\": \"Synthetic recurrence cleanup\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&typeof b.id===\"string\"&&b.operation===\"CANCEL_SESSION\",\"Cancel third original\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Cancel replacement",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/class_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"CANCEL_SESSION\",\n  \"payload\": {\n    \"class_id\": \"{{cls02Class}}\",\n    \"session_id\": \"{{recReplacement}}\",\n    \"reason\": \"Synthetic recurrence cleanup\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&typeof b.id===\"string\"&&b.operation===\"CANCEL_SESSION\",\"Cancel replacement\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Cancel manual conflict",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/class_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"CANCEL_SESSION\",\n  \"payload\": {\n    \"class_id\": \"{{cls02Class}}\",\n    \"session_id\": \"{{recManual}}\",\n    \"reason\": \"Synthetic recurrence cleanup\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&typeof b.id===\"string\"&&b.operation===\"CANCEL_SESSION\",\"Cancel manual conflict\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Archive synthetic recurrence class",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/class_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"ARCHIVE_CLASS\",\n  \"payload\": {\n    \"class_id\": \"{{cls02Class}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&typeof b.id===\"string\"&&b.operation===\"ARCHIVE_CLASS\",\"Archive synthetic recurrence class\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Archived class cannot generate",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/class_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"GENERATE_SESSIONS\",\n  \"payload\": {\n    \"class_id\": \"{{cls02Class}}\",\n    \"from_date\": \"{{recFrom}}\",\n    \"to_date\": \"{{recTo}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code>=400&&pm.response.code<500&&b.code===\"22023\",\"Archived class cannot generate\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify archive retained",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/classes?id=eq.{{cls02Class}}&select=id,archived_at"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&Array.isArray(b)&&(b.length===1&&!!b[0].archived_at),\"Verify archive retained\");"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
