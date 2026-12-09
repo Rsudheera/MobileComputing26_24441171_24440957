@@ -1,0 +1,65 @@
+name: CLS-02 SQL regression
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+permissions:
+  contents: read
+jobs:
+  cls02-sql:
+    name: CLS-02 SQL regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: cls02_ci
+          POSTGRES_PASSWORD: ci-only-disposable-password
+        options: >-
+          --health-cmd "pg_isready -U postgres -d cls02_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Bootstrap and apply reviewed baseline
+        shell: bash
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          test -n "$PG_CONTAINER"
+          psql_ci() {
+            docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci "$@"
+          }
+          psql_ci -c "select version(), current_database();"
+          psql_ci -1 < supabase/tests/ci/cls-02-auth-bootstrap.sql
+          # pg_graphql is intentionally excluded: this is a SQL-only PostgreSQL test.
+          for migration in \
+            20261204165022_auth_04_authorization.sql \
+            20261204165734_auth_04_staff_management.sql \
+            20261204170616_auth_05_core_rls.sql \
+            20261204171407_ins_02_registration.sql \
+            20261204172021_cls_02_class_session_schema.sql; do
+            echo "Applying baseline: $migration"
+            psql_ci -1 < "supabase/migrations/$migration"
+          done
+          psql_ci -1 < supabase/drafts/cls-02-class-operations.sql
+      - name: Run rollback-only class operation assertions
+        shell: bash
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci < supabase/tests/cls-02-class-operations.sql
+      - name: Verify rollback and least-privilege grants
+        shell: bash
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci < supabase/tests/ci/cls-02-postconditions.sql
