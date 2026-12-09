@@ -50,6 +50,8 @@ jobs:
           done
           # Execute the tracked migration exactly once, not the historical draft.
           psql_ci -1 < supabase/migrations/20261209112826_cls_02_class_operations.sql
+          # Review candidate for the next migration; do not apply to hosted development yet.
+          psql_ci -1 < supabase/drafts/cls-02-recurring-session-generation.sql
       - name: Run rollback-only class operation assertions
         shell: bash
         env:
@@ -57,6 +59,13 @@ jobs:
         run: |
           set -euo pipefail
           docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci < supabase/tests/cls-02-class-operations.sql
+      - name: Run recurring generation regression
+        shell: bash
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci < supabase/tests/cls-02-recurring-session-generation.sql
       - name: Verify rollback and least-privilege grants
         shell: bash
         env:
