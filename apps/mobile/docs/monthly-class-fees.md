@@ -1,0 +1,2 @@
+# MOB-07 monthly fees
+Uses deployed SET_MONTHLY_FEE and tenant/class-filtered class_fee_settings reads. Amount numeric(12,2), due day 1–31, institute-local effective date, strictly chronological append. Half-open periods; current/upcoming/history. Owner active classes only; archived and staff read-only. No payment obligations, custom cycles, deletion or automatic retry. Refresh after write attempts. Run flutter analyze/test and synthetic owner/staff integration tests. Hosted database and Flutter execution not independently verified.

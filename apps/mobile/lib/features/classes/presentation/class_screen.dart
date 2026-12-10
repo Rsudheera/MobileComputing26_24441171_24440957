@@ -1,12 +1,16 @@
+import '../data/fee_repository.dart';
+import 'fee_screen.dart';
 import 'package:flutter/material.dart';
 import '../data/class_repository.dart';
 
 class ClassScreen extends StatefulWidget {
   const ClassScreen({super.key, required this.source, required this.instituteId,
-    required this.canManage});
+    required this.canManage, this.feeSource, this.timezone = 'Asia/Colombo'});
   final ClassSource source;
   final String instituteId;
   final bool canManage;
+  final FeeSource? feeSource;
+  final String timezone;
   @override
   State<ClassScreen> createState() => _ClassScreenState();
 }
@@ -120,7 +124,11 @@ class _ClassScreenState extends State<ClassScreen> {
                 child: const Text('Archive class')),
             ],
             const Divider(),
-            for (final module in ['Fees', 'Timetable', 'Sessions'])
+            if (widget.feeSource != null)
+              FeeScreen(key: ValueKey(record.id), source: widget.feeSource!,
+                instituteId: widget.instituteId, classId: record.id,
+                timezone: widget.timezone, canManage: widget.canManage && !record.archived && !_busy),
+            for (final module in ['Timetable', 'Sessions'])
               ListTile(title: Text(module), subtitle: const Text('Coming later'), enabled: false),
           ]);
         }
