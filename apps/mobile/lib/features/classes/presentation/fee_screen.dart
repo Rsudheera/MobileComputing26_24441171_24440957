@@ -126,10 +126,17 @@ class _FeeFormState extends State<FeeForm> {
         TextFormField(controller: _amount, decoration: const InputDecoration(labelText: 'Amount (LKR)'),
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           validator: (v) => validateFeeAmount(v ?? '')),
-        DropdownButtonFormField<int>(value: _day,
+        InputDecorator(
           decoration: const InputDecoration(labelText: 'Monthly due day'),
-          items: [for (var i = 1; i <= 31; i++) DropdownMenuItem(value: i, child: Text('$i'))],
-          onChanged: (v) => setState(() => _day = v ?? 1)),
+          child: DropdownButtonHideUnderline(
+            child: DropdownButton<int>(
+              value: _day,
+              isExpanded: true,
+              items: [for (var i = 1; i <= 31; i++) DropdownMenuItem(value: i, child: Text('$i'))],
+              onChanged: (v) => setState(() => _day = v ?? 1),
+            ),
+          ),
+        ),
         ListTile(title: const Text('Effective from'),
           subtitle: Text(DateFormat('yyyy-MM-dd').format(_date)),
           trailing: const Icon(Icons.calendar_today),
