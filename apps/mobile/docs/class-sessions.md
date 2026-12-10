@@ -1,0 +1,2 @@
+# MOB-09
+Uses CREATE_SESSION, GENERATE_SESSIONS, CANCEL_SESSION, RESCHEDULE_SESSION from deployed class_operation contract. Institute-local date/time converted to UTC; generation end exclusive, 1–90 days, backend max 200 occurrences. Owner writes active classes only; staff read sessions, owner reads change history. Refresh after every write attempt. No completion, attendance, notification, automatic generation or conflict override. Test with synthetic data; Flutter and hosted integration not independently executed.

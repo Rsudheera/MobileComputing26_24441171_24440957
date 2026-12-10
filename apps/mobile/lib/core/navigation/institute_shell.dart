@@ -1,3 +1,4 @@
+import 'package:tuition_mobile_app/features/classes/data/session_repository.dart';
 import 'package:tuition_mobile_app/features/classes/data/timetable_repository.dart';
 import 'package:tuition_mobile_app/features/classes/data/fee_repository.dart';
 import 'package:tuition_mobile_app/features/classes/presentation/class_screen.dart';
@@ -29,6 +30,8 @@ class _InstituteShellState extends State<InstituteShell> {
       ? FeeRepository((widget.classSource as ClassRepository).client) : null;
   late final TimetableSource? _timetableSource = widget.classSource is ClassRepository
       ? TimetableRepository((widget.classSource as ClassRepository).client) : null;
+  late final SessionRepository? _sessionSource = widget.classSource is ClassRepository
+      ? SessionRepository((widget.classSource as ClassRepository).client) : null;
   InstituteDestination _selected = InstituteDestination.home;
 
   @override
@@ -115,7 +118,7 @@ class _InstituteShellState extends State<InstituteShell> {
     if (_selected == InstituteDestination.classes && widget.classSource != null) {
       return ClassScreen(key: ValueKey(institute.id), source: widget.classSource!,
         instituteId: institute.id, canManage: institute.isOwner,
-        timezone: institute.timezone, feeSource: _feeSource, timetableSource: _timetableSource);
+        timezone: institute.timezone, feeSource: _feeSource, timetableSource: _timetableSource, sessionSource: _sessionSource);
     }
     final theme = Theme.of(context);
     return Center(child: ConstrainedBox(
