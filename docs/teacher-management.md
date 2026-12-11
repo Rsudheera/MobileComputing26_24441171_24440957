@@ -1,6 +1,6 @@
 # PER-03.1 — Teacher database foundation
 
-Status: review candidate; not deployed to hosted development. This is the teacher-only schema slice of tracker PER-03 (teacher/student backend), aligned to SRS PER-01/PER-03, CLS-01, ENR-02, AC-01/AC-02; DOC-02 section 5.4 (teachers), section 5.9 (future class_teacher_assignments), and DOC-05 teacher directory/mutation contract.
+Status: deployed to hosted development as migration 20261211163731_per_03_teacher_schema after PR #16 merged. This is the teacher-only schema slice of tracker PER-03 (teacher/student backend), aligned to SRS PER-01/PER-03, CLS-01, ENR-02, AC-01/AC-02; DOC-02 section 5.4 (teachers), section 5.9 (future class_teacher_assignments), and DOC-05 teacher directory/mutation contract.
 
 ## Schema
 
@@ -29,6 +29,6 @@ Unique (institute_id,id) enables future tenant-safe composite assignment foreign
 
 ## Verification and deployment
 
-CI applies all tracked application migrations and this draft into disposable PostgreSQL 17, then executes the existing class/recurrence regressions and the new rollback-only teacher test. The teacher test is guarded to cls02_ci, uses synthetic auth rows and institutes inside a transaction, checks same-institute uniqueness, cross-institute reuse, validation, nullable contacts, shared phones, reciprocal owner isolation, staff/nonmember/suspended/deactivated/anonymous rejection, no direct writes, RLS and rollback. It does not authenticate real JWTs or verify Supabase's GraphQL exposure.
+CI applies all tracked application migrations and the tracked teacher migration into disposable PostgreSQL 17, then executes the existing class/recurrence regressions and the new rollback-only teacher test. The teacher test is guarded to cls02_ci, uses synthetic auth rows and institutes inside a transaction, checks same-institute uniqueness, cross-institute reuse, validation, nullable contacts, shared phones, reciprocal owner isolation, staff/nonmember/suspended/deactivated/anonymous rejection, no direct writes, RLS and rollback. It does not authenticate real JWTs or verify Supabase's GraphQL exposure.
 
-After review and successful CI, apply the exact reviewed candidate using the migration-aware development runner, verify history/RLS/advisors and reconcile the returned migration version in Git. Do not modify prior migrations. Actual hosted read tests and teacher API writes are later acceptance steps. No need to change current MOB-06–09 mobile code.
+The reviewed candidate was applied using the migration-aware development runner. History, columns, constraints, indexes, RLS policy, grants and empty teacher table were verified. Existing class/session/audit counts were unchanged. The authenticated GraphQL schema discoverability advisor now includes teachers (10 affected tables versus 9 before); this is expected from the SELECT grant, not evidence of unauthorized row access. Actual hosted JWT/GraphQL verification remains pending. The tracked migration is authoritative; retain the draft for reference, do not reapply it. Do not modify prior migrations. Actual hosted read tests and teacher API writes are later acceptance steps. No need to change current MOB-06–09 mobile code.
