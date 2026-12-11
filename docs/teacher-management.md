@@ -35,7 +35,7 @@ The reviewed candidate was applied using the migration-aware development runner.
 
 ## PER-03.2 — Teacher management API (deployed to development)
 
-The teacher schema and reviewed RPC are deployed to development. Teacher operations migration 20261211170327_per_03_teacher_operations was applied after PR #18 merged. Public/private functions, execute grants, owner-only RLS and absence of direct client writes were verified; existing record counts and advisor findings were unchanged. The tracked migration is authoritative; retain the draft for reference, do not reapply it. Actual hosted Postman acceptance remains pending. It follows the existing class-operation transport convention and DOC-05 createTeacher/updateTeacher/archiveTeacher, without changing existing table grants or teacher-only contact policy.
+The teacher schema and reviewed RPC are deployed to development. Teacher operations migration 20261211170327_per_03_teacher_operations was applied after PR #18 merged. Public/private functions, execute grants, owner-only RLS and absence of direct client writes were verified; existing record counts and advisor findings were unchanged. The tracked migration is authoritative; retain the draft for reference, do not reapply it. The developer reported all 41 hosted Postman requests passed; PR #19 reconciliation merged. It follows the existing class-operation transport convention and DOC-05 createTeacher/updateTeacher/archiveTeacher, without changing existing table grants or teacher-only contact policy.
 
 POST /rest/v1/rpc/teacher_operation with the publishable apikey and live authenticated Bearer JWT.
 
@@ -63,4 +63,45 @@ Returns {"id":"<teacher-uuid>","operation":"CREATE_TEACHER"}.
 - Create/update/archive mutation and audit commit together. Audit actor, institute, teacher ID, action/time plus changed-field booleans and active/contact presence flags; raw teacher names/phones/emails/subjects are not copied into audit snapshots. This is not full historical value reconstruction.
 - Errors follow existing transport: 42501 unauthorized, 22023 validation/not found/archived, 23505 duplicate teacher code. Other backend errors remain possible. No final DOC-05 standard envelope/idempotency ledger yet. Refresh after write attempt, do not automatically retry create/update; archive replay is safe.
 - Owner directory reads: GET /rest/v1/teachers?institute_id=eq.<uuid>&select=id,institute_id,teacher_code,full_name,phone_e164,email,subjects,active,created_at,updated_at&order=teacher_code.asc with authenticated token. Filter active as needed; choose a bounded page size and cursor by teacher_code. GraphQL teacher collection also subject to RLS; Postman verifies teachersCollection with UUID filter. Staff contact projection, assignment summaries, student/guardian data remain separate tasks. No login/payroll.
-- Limits and full replacement, strict key policy and audit minimization are implementation decisions, not SRS acceptance targets. Parallel stress tests, live JWT and GraphQL checks remain pending. Both pre-merge and post-merge CI passed; the reviewed SQL has been applied and the returned migration version is reconciled by this change. Run supabase/tests/postman/per-03-teacher-operations.postman_collection.json only after deployment; 41 requests, one iteration, synthetic development environment with allowFixtureCreation=YES, keep variable values off, archive all three synthetic teachers at end. On failure stop and inspect; never delete history. Existing mobile files unchanged.
+- Limits and full replacement, strict key policy and audit minimization are implementation decisions, not SRS acceptance targets. Parallel stress tests remain pending; developer reported live JWT and GraphQL collection passed. Both pre-merge and post-merge CI passed; the reviewed SQL has been applied and the returned migration version is reconciled by this change. Run supabase/tests/postman/per-03-teacher-operations.postman_collection.json only after deployment; 41 requests, one iteration, synthetic development environment with allowFixtureCreation=YES, keep variable values off, archive all three synthetic teachers at end. On failure stop and inspect; never delete history. Existing mobile files unchanged.
+
+## PER-03.3 — Teacher-to-class assignments (review candidate)
+
+SRS CLS-01 and ENR-02 require many teachers to many classes with effective-dated history. DOC-02 section 5.9 defines class_teacher_assignments and prevents overlapping periods for a given teacher/class; DOC-05 defines assignTeacher/removeTeacherAssignment. This candidate adds the seven ERD fields (id, institute_id, class_id, teacher_id, effective_from, effective_to, created_at), tenant-safe composite foreign keys, class/teacher lookup indexes, owner-only RLS reads and no client writes. The same lock order as class and teacher operations is used, with a class-row overlap trigger; no new extension required. Privileged writers must respect the institute lock and archive rules.
+
+POST /rest/v1/rpc/teacher_assignment_operation using the existing publishable key and owner Bearer JWT.
+
+```json
+{
+  "target_institute_id": "<institute-uuid>",
+  "operation": "ASSIGN_TEACHER",
+  "payload": {
+    "class_id": "<class-uuid>",
+    "teacher_id": "<teacher-uuid>",
+    "effective_from": "2027-01-01",
+    "effective_to": null
+  }
+}
+```
+
+Returns {"id":"<assignment-uuid>","operation":"ASSIGN_TEACHER"}.
+
+```json
+{
+  "target_institute_id": "<institute-uuid>",
+  "operation": "REMOVE_TEACHER_ASSIGNMENT",
+  "payload": {
+    "assignment_id": "<assignment-uuid>",
+    "effective_to": "2027-02-01"
+  }
+}
+```
+
+Returns the assignment ID and REMOVE_TEACHER_ASSIGNMENT operation. No row deletion.
+
+- Date-only institute-local half-open periods [effective_from,effective_to), null end means open-ended. New assignments must start today or later, end strictly after start if supplied; no overlapping duplicate pair periods. Adjacent periods and multiple teachers/classes supported. Active teacher and nonarchived class required. Owner may shorten an existing period, never extend or retroactively rewrite an ended period; identical removal replay returns without another audit. To cancel a future assignment before it starts, set end equal to start (zero-day retained row); same-day assignment ended today also has zero effective days. Do not count zero-length rows as active. These date/cancellation rules are explicit implementation defaults.
+- Archive teacher and archive class now reject when a nonempty assignment is current or future, including open-ended periods. End assignments first; keep all history. Existing scheduled-session class archive guard remains. Existing public RPC signatures unchanged; teacher/class private bodies replaced only to add archive guard.
+- Assign/end and audit write atomic. Actor, action, assignment ID and before/after assignment metadata captured without teacher contact details. Same tenant active owner and confirmed live session required. Unauthorized 42501, invalid/not found/archived/invalid dates 22023, overlapping assignment 23P01. No auto-retry of create; repeat identical end safe.
+- Owner directory: GET /rest/v1/class_teacher_assignments?class_id=eq.<uuid>&select=id,class_id,teacher_id,effective_from,effective_to&order=effective_from.asc ; alternatively filter teacher_id and institute_id, then read teacher/class details. To determine effective membership on date D, use effective_from <= D and (effective_to is null or effective_to > D). The read exposes historical and cancelled rows as well; bounded pagination and stable ID tie-breaker recommended. GraphQL collection tested in hosted collection, not SQL CI.
+- Teacher time conflict detection (CLS-03) across separate classes/timetable/session operations is PER-03.4, not covered by assignment overlap prevention. Do not claim schedule conflicts are prevented yet. No teacher login, staff projection, card generation, attendance/fee changes, or frontend edits. Concurrency stress testing and actual hosted JWT/REST/GraphQL acceptance pending.
+- CI runs all previous SQL suites plus rollback-only assignment regression. After review and successful checks, deploy exact draft via migration-aware runner and reconcile returned version. Run the 54-request Postman collection supabase/tests/postman/per-03-teacher-assignments.postman_collection.json only after deployment, full sequence once, existing synthetic environment, allowFixtureCreation=YES, keep variable values off, same institute-local calendar day. Creates three synthetic classes/teachers and five assignments; ends assignments and archives all synthetic records on successful run. Stop on failure; do not hard-delete.
