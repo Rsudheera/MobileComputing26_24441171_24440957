@@ -1,0 +1,2797 @@
+{
+  "info": {
+    "name": "PER-03.3 — Development teacher assignment HTTP regression",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Run only after deployment, full sequence, one iteration, existing private synthetic development environment, allowFixtureCreation=YES. Creates three synthetic classes and teachers, five assignments, retains ended/cancelled history and archives synthetic records. Stop on failure, do not hard-delete; no production or service-role keys. Start and finish within same Asia/Colombo calendar day."
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const required=[\"publishableKey\",\"ownerAEmail\",\"ownerAPassword\",\"ownerBEmail\",\"ownerBPassword\",\"staffEmail\",\"staffPassword\",\"ownerAInstituteId\",\"ownerBInstituteId\"];const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+          "if(pm.environment.get(\"baseUrl\")!==\"https://gbyvposqacszorbagsuy.supabase.co\"||pm.environment.get(\"allowFixtureCreation\")!==\"YES\"||required.some(k=>!pm.environment.get(k))||!uuid.test(pm.environment.get(\"ownerAInstituteId\"))||!uuid.test(pm.environment.get(\"ownerBInstituteId\"))){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.skipRequest();throw new Error(\"Development-only environment and explicit fixture opt-in required\");}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Login Owner A",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/v1/token?grant_type=password",
+        "body": {
+          "mode": "raw",
+          "raw": "{{cls02LoginBody}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set(\"cls02Ready\",\"NO\");[\"A\",\"B\",\"S\"].forEach(x=>{pm.variables.unset(\"cls02Token\"+x);pm.variables.unset(\"cls02User\"+x);});",
+              "[\"cls02Class\",\"cls02Rule\",\"cls02Session\",\"cls02Replacement\",\"cls02ForeignClass\"].forEach(k=>pm.variables.unset(k));",
+              "const tag=pm.variables.replaceIn(\"{{$guid}}\").replace(/-/g,\"\").slice(0,16).toUpperCase();",
+              "pm.variables.set(\"cls02Code\",\"CLS02-\"+tag);pm.variables.set(\"cls02Venue\",\"CLS02 synthetic \"+tag);",
+              "const local=new Date(Date.now()+19800000);",
+              "function day(n){const d=new Date(Date.UTC(local.getUTCFullYear(),local.getUTCMonth(),local.getUTCDate()+n));return d.toISOString().slice(0,10);}",
+              "pm.variables.set(\"cls02Day\",day(7));pm.variables.set(\"cls02Next\",day(8));pm.variables.set(\"cls02Later\",day(37));",
+              "const email=pm.environment.get(\"ownerAEmail\"), password=pm.environment.get(\"ownerAPassword\");if(!email||!password){pm.execution.skipRequest();throw new Error(\"Missing local test credentials\");}pm.variables.set(\"cls02LoginBody\",JSON.stringify({email,password}));",
+              "[\"recFirst\",\"recSecond\",\"recThird\",\"recReplacement\",\"recManual\"].forEach(k=>pm.variables.unset(k));",
+              "const monday=7+((8-local.getUTCDay())%7);",
+              "[[\"recFrom\",monday],[\"recSecondDay\",monday+7],[\"recThirdDay\",monday+14],[\"recTo\",monday+21],[\"recReplacementDay\",monday+8],[\"recConflictDay\",monday+28],[\"recConflictEnd\",monday+35],[\"recTooFar\",monday+91]].forEach(([k,n])=>pm.variables.set(k,day(n)));",
+              "[\"teacherA\",\"teacherB\",\"teacherShared\"].forEach(k=>pm.variables.unset(k));",
+              "pm.variables.set(\"teacherCode\",\"TAPI-\"+pm.variables.replaceIn(\"{{$guid}}\").replace(/-/g,\"\").slice(0,16).toUpperCase());",
+              "[\"asgC1\",\"asgC2\",\"asgT1\",\"asgT2\",\"asgBClass\",\"asgBTeacher\",\"asgB\",\"asg1\",\"asg2\",\"asg3\",\"asg4\"].forEach(k=>pm.variables.unset(k));",
+              "pm.variables.set(\"asgCode\",\"ASG-\"+pm.variables.replaceIn(\"{{$guid}}\").replace(/-/g,\"\").slice(0,16).toUpperCase());",
+              "[[\"asgToday\",0],[\"asgNext\",10],[\"asgLater\",20],[\"asgOverlap\",5],[\"asgYesterday\",-1]].forEach(([k,n])=>pm.variables.set(k,day(n)));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();requireOk(pm.response.code===200&&typeof b.access_token===\"string\"&&!!b.user?.id,\"Owner A login passed\");pm.variables.set(\"cls02TokenA\",b.access_token);pm.variables.set(\"cls02UserA\",b.user.id);pm.variables.unset(\"cls02LoginBody\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Login Owner B",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/v1/token?grant_type=password",
+        "body": {
+          "mode": "raw",
+          "raw": "{{cls02LoginBody}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const email=pm.environment.get(\"ownerBEmail\"), password=pm.environment.get(\"ownerBPassword\");if(!email||!password){pm.execution.skipRequest();throw new Error(\"Missing local test credentials\");}pm.variables.set(\"cls02LoginBody\",JSON.stringify({email,password}));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();requireOk(pm.response.code===200&&typeof b.access_token===\"string\"&&!!b.user?.id,\"Owner B login passed\");pm.variables.set(\"cls02TokenB\",b.access_token);pm.variables.set(\"cls02UserB\",b.user.id);pm.variables.unset(\"cls02LoginBody\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Login Restricted staff",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/v1/token?grant_type=password",
+        "body": {
+          "mode": "raw",
+          "raw": "{{cls02LoginBody}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const email=pm.environment.get(\"staffEmail\"), password=pm.environment.get(\"staffPassword\");if(!email||!password){pm.execution.skipRequest();throw new Error(\"Missing local test credentials\");}pm.variables.set(\"cls02LoginBody\",JSON.stringify({email,password}));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();requireOk(pm.response.code===200&&typeof b.access_token===\"string\"&&!!b.user?.id,\"Restricted staff login passed\");pm.variables.set(\"cls02TokenS\",b.access_token);pm.variables.set(\"cls02UserS\",b.user.id);pm.variables.unset(\"cls02LoginBody\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Confirm synthetic institute A",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/institutes?id=eq.{{ownerAInstituteId}}&select=id,name,timezone,status"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();requireOk(pm.response.code===200&&Array.isArray(b)&&b.length===1&&b[0].id===pm.environment.get(\"ownerAInstituteId\")&&b[0].name.startsWith(\"Synthetic integration ownerA \")&&b[0].timezone===\"Asia/Colombo\"&&b[0].status===\"ACTIVE\",\"Correct synthetic institute A\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Confirm synthetic institute B",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenB}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/institutes?id=eq.{{ownerBInstituteId}}&select=id,name,timezone,status"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();requireOk(pm.response.code===200&&Array.isArray(b)&&b.length===1&&b[0].id===pm.environment.get(\"ownerBInstituteId\")&&b[0].name.startsWith(\"Synthetic integration ownerB \")&&b[0].timezone===\"Asia/Colombo\"&&b[0].status===\"ACTIVE\",\"Correct synthetic institute B\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify membership A",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/institute_memberships?institute_id=eq.{{ownerAInstituteId}}&user_id=eq.{{cls02UserA}}&select=id,role,status"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();requireOk(pm.response.code===200&&Array.isArray(b)&&b.length===1&&b[0].role===\"OWNER_ADMIN\"&&b[0].status===\"ACTIVE\",\"Expected active membership A\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify membership B",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenB}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/institute_memberships?institute_id=eq.{{ownerBInstituteId}}&user_id=eq.{{cls02UserB}}&select=id,role,status"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();requireOk(pm.response.code===200&&Array.isArray(b)&&b.length===1&&b[0].role===\"OWNER_ADMIN\"&&b[0].status===\"ACTIVE\",\"Expected active membership B\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify membership S",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenS}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/institute_memberships?institute_id=eq.{{ownerAInstituteId}}&user_id=eq.{{cls02UserS}}&select=id,role,status"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();requireOk(pm.response.code===200&&Array.isArray(b)&&b.length===1&&b[0].role===\"ADMIN_STAFF\"&&b[0].status===\"ACTIVE\",\"Expected active membership S\");",
+              "requireOk(pm.environment.get(\"ownerAInstituteId\")!==pm.environment.get(\"ownerBInstituteId\")&&new Set([pm.variables.get(\"cls02UserA\"),pm.variables.get(\"cls02UserB\"),pm.variables.get(\"cls02UserS\")]).size===3,\"Distinct institutes and identities\");pm.variables.set(\"cls02Ready\",\"YES\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create synthetic class C1",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/class_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"CREATE_CLASS\",\n  \"payload\": {\n    \"class_code\": \"{{asgCode}}-C1\",\n    \"name\": \"Synthetic assignment C1\",\n    \"subject\": \"Mathematics\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&typeof b.id===\"string\"&&b.operation===\"CREATE_CLASS\",\"Create synthetic class C1\");",
+              "pm.variables.set(\"asgC1\",b.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create synthetic class C2",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/class_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"CREATE_CLASS\",\n  \"payload\": {\n    \"class_code\": \"{{asgCode}}-C2\",\n    \"name\": \"Synthetic assignment C2\",\n    \"subject\": \"Mathematics\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&typeof b.id===\"string\"&&b.operation===\"CREATE_CLASS\",\"Create synthetic class C2\");",
+              "pm.variables.set(\"asgC2\",b.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create synthetic class CB",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenB}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/class_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerBInstituteId}}\",\n  \"operation\": \"CREATE_CLASS\",\n  \"payload\": {\n    \"class_code\": \"{{asgCode}}-CB\",\n    \"name\": \"Synthetic assignment CB\",\n    \"subject\": \"Mathematics\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&typeof b.id===\"string\"&&b.operation===\"CREATE_CLASS\",\"Create synthetic class CB\");",
+              "pm.variables.set(\"asgBClass\",b.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create synthetic teacher T1",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/teacher_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"CREATE_TEACHER\",\n  \"payload\": {\n    \"teacher_code\": \"{{asgCode}}-T1\",\n    \"full_name\": \"Synthetic assignment T1\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&typeof b.id===\"string\"&&b.operation===\"CREATE_TEACHER\",\"Create synthetic teacher T1\");",
+              "pm.variables.set(\"asgT1\",b.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create synthetic teacher T2",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/teacher_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"CREATE_TEACHER\",\n  \"payload\": {\n    \"teacher_code\": \"{{asgCode}}-T2\",\n    \"full_name\": \"Synthetic assignment T2\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&typeof b.id===\"string\"&&b.operation===\"CREATE_TEACHER\",\"Create synthetic teacher T2\");",
+              "pm.variables.set(\"asgT2\",b.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create synthetic teacher TB",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenB}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/teacher_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerBInstituteId}}\",\n  \"operation\": \"CREATE_TEACHER\",\n  \"payload\": {\n    \"teacher_code\": \"{{asgCode}}-TB\",\n    \"full_name\": \"Synthetic assignment TB\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&typeof b.id===\"string\"&&b.operation===\"CREATE_TEACHER\",\"Create synthetic teacher TB\");",
+              "pm.variables.set(\"asgBTeacher\",b.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Assign first teacher to first class",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/teacher_assignment_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"ASSIGN_TEACHER\",\n  \"payload\": {\n    \"class_id\": \"{{asgC1}}\",\n    \"teacher_id\": \"{{asgT1}}\",\n    \"effective_from\": \"{{asgToday}}\",\n    \"effective_to\": \"{{asgNext}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&typeof b.id===\"string\"&&b.operation===\"ASSIGN_TEACHER\",\"Assign first teacher to first class\");",
+              "pm.variables.set(\"asg1\",b.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Assign same teacher to second class",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/teacher_assignment_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"ASSIGN_TEACHER\",\n  \"payload\": {\n    \"class_id\": \"{{asgC2}}\",\n    \"teacher_id\": \"{{asgT1}}\",\n    \"effective_from\": \"{{asgToday}}\",\n    \"effective_to\": \"{{asgNext}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&typeof b.id===\"string\"&&b.operation===\"ASSIGN_TEACHER\",\"Assign same teacher to second class\");",
+              "pm.variables.set(\"asg2\",b.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Assign second teacher to first class",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/teacher_assignment_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"ASSIGN_TEACHER\",\n  \"payload\": {\n    \"class_id\": \"{{asgC1}}\",\n    \"teacher_id\": \"{{asgT2}}\",\n    \"effective_from\": \"{{asgToday}}\",\n    \"effective_to\": \"{{asgNext}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&typeof b.id===\"string\"&&b.operation===\"ASSIGN_TEACHER\",\"Assign second teacher to first class\");",
+              "pm.variables.set(\"asg3\",b.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Adjacent future assignment allowed",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/teacher_assignment_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"ASSIGN_TEACHER\",\n  \"payload\": {\n    \"class_id\": \"{{asgC1}}\",\n    \"teacher_id\": \"{{asgT1}}\",\n    \"effective_from\": \"{{asgNext}}\",\n    \"effective_to\": null\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&typeof b.id===\"string\"&&b.operation===\"ASSIGN_TEACHER\",\"Adjacent future assignment allowed\");",
+              "pm.variables.set(\"asg4\",b.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Owner B assigns its teacher",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenB}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/teacher_assignment_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerBInstituteId}}\",\n  \"operation\": \"ASSIGN_TEACHER\",\n  \"payload\": {\n    \"class_id\": \"{{asgBClass}}\",\n    \"teacher_id\": \"{{asgBTeacher}}\",\n    \"effective_from\": \"{{asgToday}}\",\n    \"effective_to\": \"{{asgNext}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&typeof b.id===\"string\"&&b.operation===\"ASSIGN_TEACHER\",\"Owner B assigns its teacher\");",
+              "pm.variables.set(\"asgB\",b.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Duplicate assignment rejected",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/teacher_assignment_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"ASSIGN_TEACHER\",\n  \"payload\": {\n    \"class_id\": \"{{asgC1}}\",\n    \"teacher_id\": \"{{asgT1}}\",\n    \"effective_from\": \"{{asgToday}}\",\n    \"effective_to\": \"{{asgNext}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code>=400&&pm.response.code<500&&b.code===\"23P01\",\"Duplicate assignment rejected\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Overlap rejected",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/teacher_assignment_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"ASSIGN_TEACHER\",\n  \"payload\": {\n    \"class_id\": \"{{asgC1}}\",\n    \"teacher_id\": \"{{asgT1}}\",\n    \"effective_from\": \"{{asgOverlap}}\",\n    \"effective_to\": \"{{asgLater}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code>=400&&pm.response.code<500&&b.code===\"23P01\",\"Overlap rejected\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Past start rejected",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/teacher_assignment_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"ASSIGN_TEACHER\",\n  \"payload\": {\n    \"class_id\": \"{{asgC1}}\",\n    \"teacher_id\": \"{{asgT1}}\",\n    \"effective_from\": \"{{asgYesterday}}\",\n    \"effective_to\": \"{{asgNext}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code>=400&&pm.response.code<500&&b.code===\"22023\",\"Past start rejected\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Foreign teacher rejected",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/teacher_assignment_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"ASSIGN_TEACHER\",\n  \"payload\": {\n    \"class_id\": \"{{asgC1}}\",\n    \"teacher_id\": \"{{asgBTeacher}}\",\n    \"effective_from\": \"{{asgToday}}\",\n    \"effective_to\": \"{{asgNext}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code>=400&&pm.response.code<500&&b.code===\"22023\",\"Foreign teacher rejected\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Foreign class rejected",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/teacher_assignment_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"ASSIGN_TEACHER\",\n  \"payload\": {\n    \"class_id\": \"{{asgBClass}}\",\n    \"teacher_id\": \"{{asgT1}}\",\n    \"effective_from\": \"{{asgToday}}\",\n    \"effective_to\": \"{{asgNext}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code>=400&&pm.response.code<500&&b.code===\"22023\",\"Foreign class rejected\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Restricted staff denied",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenS}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/teacher_assignment_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"ASSIGN_TEACHER\",\n  \"payload\": {\n    \"class_id\": \"{{asgC1}}\",\n    \"teacher_id\": \"{{asgT1}}\",\n    \"effective_from\": \"{{asgToday}}\",\n    \"effective_to\": \"{{asgNext}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code>=400&&pm.response.code<500&&b.code===\"42501\",\"Restricted staff denied\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Foreign owner denied",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenB}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/teacher_assignment_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"ASSIGN_TEACHER\",\n  \"payload\": {\n    \"class_id\": \"{{asgC1}}\",\n    \"teacher_id\": \"{{asgT1}}\",\n    \"effective_from\": \"{{asgToday}}\",\n    \"effective_to\": \"{{asgNext}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code>=400&&pm.response.code<500&&b.code===\"42501\",\"Foreign owner denied\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Cross-tenant removal denied",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/teacher_assignment_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"REMOVE_TEACHER_ASSIGNMENT\",\n  \"payload\": {\n    \"assignment_id\": \"{{asgB}}\",\n    \"effective_to\": \"{{asgToday}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code>=400&&pm.response.code<500&&b.code===\"22023\",\"Cross-tenant removal denied\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Class has multiple teachers and adjacent history",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/class_teacher_assignments?class_id=eq.{{asgC1}}&select=id,teacher_id,effective_from,effective_to"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&Array.isArray(b)&&(b.length===3&&new Set(b.map(x=>x.teacher_id)).size===2),\"Class has multiple teachers and adjacent history\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Teacher assigned across classes",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/class_teacher_assignments?teacher_id=eq.{{asgT1}}&select=id,class_id"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&Array.isArray(b)&&(b.length===3&&new Set(b.map(x=>x.class_id)).size===2),\"Teacher assigned across classes\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Foreign owner cannot read assignment",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenB}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/class_teacher_assignments?id=eq.{{asg1}}&select=id"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&Array.isArray(b)&&(b.length===0),\"Foreign owner cannot read assignment\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Staff cannot read assignment directory",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenS}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/class_teacher_assignments?id=eq.{{asg1}}&select=id"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&Array.isArray(b)&&(b.length===0),\"Staff cannot read assignment directory\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Owner B positive assignment read",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenB}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/class_teacher_assignments?id=eq.{{asgB}}&select=id"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&Array.isArray(b)&&(b.length===1&&b[0].id===pm.variables.get('asgB')),\"Owner B positive assignment read\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GraphQL owner assignment read",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/graphql/v1",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"query\": \"query AssignmentRead($id: UUID!) { class_teacher_assignmentsCollection(filter: {id: {eq: $id}}) { edges { node { id teacher_id class_id } } } }\",\n  \"variables\": {\n    \"id\": \"{{asg1}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "const edges=b.data?.class_teacher_assignmentsCollection?.edges;requireOk(pm.response.code===200&&!b.errors&&Array.isArray(edges)&&(edges.length===1&&edges[0].node.id===pm.variables.get('asg1')),\"GraphQL owner assignment read\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GraphQL cross-tenant isolation",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenB}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/graphql/v1",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"query\": \"query AssignmentRead($id: UUID!) { class_teacher_assignmentsCollection(filter: {id: {eq: $id}}) { edges { node { id teacher_id class_id } } } }\",\n  \"variables\": {\n    \"id\": \"{{asg1}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "const edges=b.data?.class_teacher_assignmentsCollection?.edges;requireOk(pm.response.code===200&&!b.errors&&Array.isArray(edges)&&(edges.length===0),\"GraphQL cross-tenant isolation\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GraphQL staff isolation",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenS}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/graphql/v1",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"query\": \"query AssignmentRead($id: UUID!) { class_teacher_assignmentsCollection(filter: {id: {eq: $id}}) { edges { node { id teacher_id class_id } } } }\",\n  \"variables\": {\n    \"id\": \"{{asg1}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "const edges=b.data?.class_teacher_assignmentsCollection?.edges;requireOk(pm.response.code===200&&!b.errors&&Array.isArray(edges)&&(edges.length===0),\"GraphQL staff isolation\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Block assigned teacher archive",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/teacher_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"ARCHIVE_TEACHER\",\n  \"payload\": {\n    \"teacher_id\": \"{{asgT1}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code>=400&&pm.response.code<500&&b.code===\"22023\",\"Block assigned teacher archive\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Block assigned class archive",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/class_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"ARCHIVE_CLASS\",\n  \"payload\": {\n    \"class_id\": \"{{asgC1}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code>=400&&pm.response.code<500&&b.code===\"22023\",\"Block assigned class archive\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject extending assignment via removal",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/teacher_assignment_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"REMOVE_TEACHER_ASSIGNMENT\",\n  \"payload\": {\n    \"assignment_id\": \"{{asg1}}\",\n    \"effective_to\": \"{{asgLater}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code>=400&&pm.response.code<500&&b.code===\"22023\",\"Reject extending assignment via removal\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Cancel future assignment without deletion",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/teacher_assignment_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"REMOVE_TEACHER_ASSIGNMENT\",\n  \"payload\": {\n    \"assignment_id\": \"{{asg4}}\",\n    \"effective_to\": \"{{asgNext}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&typeof b.id===\"string\"&&b.operation===\"REMOVE_TEACHER_ASSIGNMENT\",\"Cancel future assignment without deletion\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "End asg1",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/teacher_assignment_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"REMOVE_TEACHER_ASSIGNMENT\",\n  \"payload\": {\n    \"assignment_id\": \"{{asg1}}\",\n    \"effective_to\": \"{{asgToday}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&typeof b.id===\"string\"&&b.operation===\"REMOVE_TEACHER_ASSIGNMENT\",\"End asg1\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "End asg2",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/teacher_assignment_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"REMOVE_TEACHER_ASSIGNMENT\",\n  \"payload\": {\n    \"assignment_id\": \"{{asg2}}\",\n    \"effective_to\": \"{{asgToday}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&typeof b.id===\"string\"&&b.operation===\"REMOVE_TEACHER_ASSIGNMENT\",\"End asg2\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "End asg3",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/teacher_assignment_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"REMOVE_TEACHER_ASSIGNMENT\",\n  \"payload\": {\n    \"assignment_id\": \"{{asg3}}\",\n    \"effective_to\": \"{{asgToday}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&typeof b.id===\"string\"&&b.operation===\"REMOVE_TEACHER_ASSIGNMENT\",\"End asg3\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Repeat end idempotently",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/teacher_assignment_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"REMOVE_TEACHER_ASSIGNMENT\",\n  \"payload\": {\n    \"assignment_id\": \"{{asg1}}\",\n    \"effective_to\": \"{{asgToday}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&typeof b.id===\"string\"&&b.operation===\"REMOVE_TEACHER_ASSIGNMENT\",\"Repeat end idempotently\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify assignment history preserved",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/class_teacher_assignments?class_id=eq.{{asgC1}}&select=id,effective_from,effective_to"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&Array.isArray(b)&&(b.length===3&&b.every(x=>x.effective_from===x.effective_to)),\"Verify assignment history preserved\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Exactly two audit events for ended assignment",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/audit_events?entity_type=eq.class_teacher_assignments&entity_id=eq.{{asg1}}&select=id,action"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&Array.isArray(b)&&(b.length===2&&b.some(x=>x.action===\"ASSIGN_TEACHER\")&&b.some(x=>x.action===\"REMOVE_TEACHER_ASSIGNMENT\")),\"Exactly two audit events for ended assignment\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Archive teacher after assignments ended",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/teacher_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"ARCHIVE_TEACHER\",\n  \"payload\": {\n    \"teacher_id\": \"{{asgT1}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&typeof b.id===\"string\"&&b.operation===\"ARCHIVE_TEACHER\",\"Archive teacher after assignments ended\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Archive class after assignments ended",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/class_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"ARCHIVE_CLASS\",\n  \"payload\": {\n    \"class_id\": \"{{asgC1}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&typeof b.id===\"string\"&&b.operation===\"ARCHIVE_CLASS\",\"Archive class after assignments ended\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Inactive teacher rejected",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/teacher_assignment_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"ASSIGN_TEACHER\",\n  \"payload\": {\n    \"class_id\": \"{{asgC2}}\",\n    \"teacher_id\": \"{{asgT1}}\",\n    \"effective_from\": \"{{asgToday}}\",\n    \"effective_to\": \"{{asgNext}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code>=400&&pm.response.code<500&&b.code===\"22023\",\"Inactive teacher rejected\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Archived class rejected",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/teacher_assignment_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"ASSIGN_TEACHER\",\n  \"payload\": {\n    \"class_id\": \"{{asgC1}}\",\n    \"teacher_id\": \"{{asgT2}}\",\n    \"effective_from\": \"{{asgToday}}\",\n    \"effective_to\": \"{{asgNext}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code>=400&&pm.response.code<500&&b.code===\"22023\",\"Archived class rejected\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Archive remaining A teacher",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/teacher_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"ARCHIVE_TEACHER\",\n  \"payload\": {\n    \"teacher_id\": \"{{asgT2}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&typeof b.id===\"string\"&&b.operation===\"ARCHIVE_TEACHER\",\"Archive remaining A teacher\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Archive remaining A class",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/class_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"ARCHIVE_CLASS\",\n  \"payload\": {\n    \"class_id\": \"{{asgC2}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&typeof b.id===\"string\"&&b.operation===\"ARCHIVE_CLASS\",\"Archive remaining A class\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Owner B ends assignment",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenB}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/teacher_assignment_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerBInstituteId}}\",\n  \"operation\": \"REMOVE_TEACHER_ASSIGNMENT\",\n  \"payload\": {\n    \"assignment_id\": \"{{asgB}}\",\n    \"effective_to\": \"{{asgToday}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&typeof b.id===\"string\"&&b.operation===\"REMOVE_TEACHER_ASSIGNMENT\",\"Owner B ends assignment\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Owner B archives teacher",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenB}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/teacher_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerBInstituteId}}\",\n  \"operation\": \"ARCHIVE_TEACHER\",\n  \"payload\": {\n    \"teacher_id\": \"{{asgBTeacher}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&typeof b.id===\"string\"&&b.operation===\"ARCHIVE_TEACHER\",\"Owner B archives teacher\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Owner B archives class",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenB}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/class_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerBInstituteId}}\",\n  \"operation\": \"ARCHIVE_CLASS\",\n  \"payload\": {\n    \"class_id\": \"{{asgBClass}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&typeof b.id===\"string\"&&b.operation===\"ARCHIVE_CLASS\",\"Owner B archives class\");"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
