@@ -52,8 +52,8 @@ jobs:
           psql_ci -1 < supabase/migrations/20261209112826_cls_02_class_operations.sql
           # Execute the reconciled recurrence migration exactly once.
           psql_ci -1 < supabase/migrations/20261209122535_cls_02_recurring_session_generation.sql
-          # PER-03.1 review candidate; not yet a hosted migration.
-          psql_ci -1 < supabase/drafts/per-03-teacher-schema.sql
+          # Execute the tracked teacher migration exactly once.
+          psql_ci -1 < supabase/migrations/20261211163731_per_03_teacher_schema.sql
       - name: Run rollback-only class operation assertions
         shell: bash
         env:
