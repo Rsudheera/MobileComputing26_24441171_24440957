@@ -1,3 +1,5 @@
+import '../data/session_repository.dart';
+import 'session_screen.dart';
 import '../data/timetable_repository.dart';
 import 'timetable_screen.dart';
 import '../data/fee_repository.dart';
@@ -7,12 +9,13 @@ import '../data/class_repository.dart';
 
 class ClassScreen extends StatefulWidget {
   const ClassScreen({super.key, required this.source, required this.instituteId,
-    required this.canManage, this.feeSource, this.timetableSource, this.timezone = 'Asia/Colombo'});
+    required this.canManage, this.feeSource, this.timetableSource, this.sessionSource, this.timezone = 'Asia/Colombo'});
   final ClassSource source;
   final String instituteId;
   final bool canManage;
   final FeeSource? feeSource;
   final TimetableSource? timetableSource;
+  final SessionRepository? sessionSource;
   final String timezone;
   @override
   State<ClassScreen> createState() => _ClassScreenState();
@@ -135,8 +138,10 @@ class _ClassScreenState extends State<ClassScreen> {
               TimetableScreen(key: ValueKey(record.id), source: widget.timetableSource!,
                 instituteId: widget.instituteId, classId: record.id,
                 timezone: widget.timezone, canManage: widget.canManage && !record.archived && !_busy),
-            for (final module in ['Sessions'])
-              ListTile(title: Text(module), subtitle: const Text('Coming later'), enabled: false),
+            if (widget.sessionSource != null)
+              SessionScreen(key: ValueKey(record.id), source: widget.sessionSource!,
+                instituteId: widget.instituteId, classId: record.id, timezone: widget.timezone,
+                isOwner: widget.canManage, canManage: widget.canManage && !record.archived && !_busy),
           ]);
         }
         if (rows.isEmpty) {
