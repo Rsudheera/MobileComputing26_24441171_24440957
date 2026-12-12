@@ -1,3 +1,4 @@
+import '../../teachers/data/teacher_conflict_error.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -103,6 +104,8 @@ class TimetableRepository implements TimetableSource {
   }
 }
 String timetableError(Object error) {
+  final teacherMessage = teacherConflictMessage(error);
+  if (teacherMessage != null) return teacherMessage;
   if (error is PostgrestException) {
     if (error.code == '23P01') {
       return 'Timetable conflict: this class or venue overlaps another schedule.';
