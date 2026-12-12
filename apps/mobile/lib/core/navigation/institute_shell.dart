@@ -35,7 +35,7 @@ class _InstituteShellState extends State<InstituteShell> {
       ? TimetableRepository((widget.classSource as ClassRepository).client) : null;
   late final SessionRepository? _sessionSource = widget.classSource is ClassRepository
       ? SessionRepository((widget.classSource as ClassRepository).client) : null;
-  late final TeacherAssignmentSource? _assignmentSource = widget.classSource is ClassRepository
+  late final ClassAssignmentSource? _assignmentSource = widget.classSource is ClassRepository
       ? TeacherAssignmentRepository((widget.classSource as ClassRepository).client) : null;
   bool _showTeachers = false;
   late final TeacherSource? _teacherSource = widget.classSource is ClassRepository
@@ -134,7 +134,8 @@ class _InstituteShellState extends State<InstituteShell> {
     if (_selected == InstituteDestination.classes && widget.classSource != null) {
       return ClassScreen(key: ValueKey(institute.id), source: widget.classSource!,
         instituteId: institute.id, canManage: institute.isOwner,
-        timezone: institute.timezone, feeSource: _feeSource, timetableSource: _timetableSource, sessionSource: _sessionSource);
+        timezone: institute.timezone, feeSource: _feeSource, timetableSource: _timetableSource, sessionSource: _sessionSource,
+        teacherSource: _teacherSource, assignmentSource: _assignmentSource);
     }
     final theme = Theme.of(context);
     return Center(child: ConstrainedBox(
