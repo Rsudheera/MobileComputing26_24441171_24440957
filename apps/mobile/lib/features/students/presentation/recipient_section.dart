@@ -156,31 +156,50 @@ class _RecipientFormState extends State<RecipientForm>{
       title:Text('Configure ${widget.purpose.replaceAll('_',' ')}'),
       content:SizedBox(width:440,child:SingleChildScrollView(child:Column(
         mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
-          DropdownButtonFormField<String>(value:_type,
+          InputDecorator(
             decoration:const InputDecoration(labelText:'Recipient type'),
-            items:[for(final type in widget.purpose=='ATTENDANCE'
-              ? ['GUARDIAN']:['STUDENT','GUARDIAN'])
-              DropdownMenuItem(value:type,child:Text(type))],
-            onChanged:(value)=>setState((){
-              _type=value??_type;
-              _guardianId=null;
-            })),
-          if(guardianSelected)DropdownButtonFormField<String>(
-            value:_guardianId,decoration:const InputDecoration(labelText:'Linked guardian'),
-            items:[for(final guardian in widget.guardians)
-              DropdownMenuItem(value:guardian.id,child:Text(guardian.name,overflow:TextOverflow.ellipsis))],
-            onChanged:(value)=>setState(()=>_guardianId=value)),
-          DropdownButtonFormField<String>(value:_channel,
+            child:DropdownButtonHideUnderline(child:DropdownButton<String>(
+              value:_type,isExpanded:true,
+              items:[for(final type in widget.purpose=='ATTENDANCE'
+                ? ['GUARDIAN']:['STUDENT','GUARDIAN'])
+                DropdownMenuItem(value:type,child:Text(type))],
+              onChanged:(value)=>setState((){
+                _type=value??_type;
+                _guardianId=null;
+              }),
+            )),
+          ),
+          if(guardianSelected)InputDecorator(
+            decoration:const InputDecoration(labelText:'Linked guardian'),
+            child:DropdownButtonHideUnderline(child:DropdownButton<String>(
+              value:_guardianId,isExpanded:true,
+              hint:const Text('Choose linked guardian'),
+              items:[for(final guardian in widget.guardians)
+                DropdownMenuItem(value:guardian.id,
+                  child:Text(guardian.name,overflow:TextOverflow.ellipsis))],
+              onChanged:(value)=>setState(()=>_guardianId=value),
+            )),
+          ),
+          InputDecorator(
             decoration:const InputDecoration(labelText:'Channel'),
-            items:[for(final channel in widget.purpose=='CARD'?['EMAIL','WHATSAPP']:['SMS'])
-              DropdownMenuItem(value:channel,child:Text(channel))],
-            onChanged:(value)=>setState(()=>_channel=value??_channel)),
-          DropdownButtonFormField<String>(value:_permission,
+            child:DropdownButtonHideUnderline(child:DropdownButton<String>(
+              value:_channel,isExpanded:true,
+              items:[for(final channel in widget.purpose=='CARD'
+                ? ['EMAIL','WHATSAPP']:['SMS'])
+                DropdownMenuItem(value:channel,child:Text(channel))],
+              onChanged:(value)=>setState(()=>_channel=value??_channel),
+            )),
+          ),
+          InputDecorator(
             decoration:const InputDecoration(labelText:'Permission status'),
-            items:[for(final permission in widget.purpose=='ATTENDANCE'
-              ? ['RECORDED']:['RECORDED','NOT_REQUIRED'])
-              DropdownMenuItem(value:permission,child:Text(permission))],
-            onChanged:(value)=>setState(()=>_permission=value??_permission)),
+            child:DropdownButtonHideUnderline(child:DropdownButton<String>(
+              value:_permission,isExpanded:true,
+              items:[for(final permission in widget.purpose=='ATTENDANCE'
+                ? ['RECORDED']:['RECORDED','NOT_REQUIRED'])
+                DropdownMenuItem(value:permission,child:Text(permission))],
+              onChanged:(value)=>setState(()=>_permission=value??_permission),
+            )),
+          ),
           CheckboxListTile(value:_verified,onChanged:(value)=>setState(()=>_verified=value??false),
             title:const Text('I verified the intended contact'),
             subtitle:const Text('Manual administrator attestation, not automatic verification.')),
