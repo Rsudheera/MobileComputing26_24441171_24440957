@@ -1,10 +1,13 @@
+import '../data/recipient_repository.dart';
+import 'recipient_section.dart';
 import '../data/guardian_repository.dart';
 import 'guardian_section.dart';
 import 'package:flutter/material.dart';
 import '../data/student_repository.dart';
 
 class StudentScreen extends StatefulWidget {
-  const StudentScreen({super.key,required this.source,required this.instituteId,required this.isOwner,this.guardianSource});
+  const StudentScreen({super.key,required this.source,required this.instituteId,required this.isOwner,this.guardianSource,this.recipientSource});
+  final RecipientSource? recipientSource;
   final GuardianSource? guardianSource;
   final StudentSource source;
   final String instituteId;
@@ -119,7 +122,11 @@ class _StudentScreenState extends State<StudentScreen> {
             instituteId:widget.instituteId,studentId:student.id,
             canManage:student.active&&!_busy,isOwner:widget.isOwner,
             onChanged:()=>_reload()),
-        const Text('Notification recipient configuration is part of MOB-11.3.'),
+        if(widget.recipientSource!=null&&widget.guardianSource!=null)
+          RecipientSection(key:ValueKey('recipients-${student.id}'),
+            source:widget.recipientSource!,guardians:widget.guardianSource!,
+            instituteId:widget.instituteId,studentId:student.id,
+            canManage:student.active&&!_busy),
       ] else ...[
         FilledButton.icon(onPressed:_busy?null:()=>_form(),icon:const Icon(Icons.add),
           label:const Text('Register student')),
