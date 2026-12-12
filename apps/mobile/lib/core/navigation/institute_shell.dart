@@ -124,7 +124,7 @@ class _InstituteShellState extends State<InstituteShell> {
   Widget _page(BuildContext context) {
     final institute = widget.institute;
     if (_showTeachers && institute.isOwner && _teacherSource != null) {
-      return TeacherScreen(key: ValueKey(institute.id), source: _teacherSource!,
+      return TeacherScreen(key: ValueKey(institute.id), source: _teacherSource,
         instituteId: institute.id, onBack: () => setState(() => _showTeachers = false));
     }
     if (_selected == InstituteDestination.classes && widget.classSource != null) {
