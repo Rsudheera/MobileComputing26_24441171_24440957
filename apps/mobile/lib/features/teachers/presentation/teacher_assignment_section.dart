@@ -10,9 +10,9 @@ class TeacherAssignmentSection extends StatefulWidget {
   const TeacherAssignmentSection({super.key, required this.source, required ClassSource this.classes,
     required this.instituteId, required String this.teacherId, required this.timezone,
     required this.canManage}) : teachers = null, classId = null;
-  const TeacherAssignmentSection.forClass({super.key, required ClassAssignmentSource source,
+  const TeacherAssignmentSection.forClass({super.key, required ClassAssignmentSource this.source,
     required TeacherSource this.teachers, required this.instituteId, required String this.classId,
-    required this.timezone, required this.canManage}) : source = source, classes = null, teacherId = null;
+    required this.timezone, required this.canManage}) : classes = null, teacherId = null;
   final TeacherAssignmentSource source;
   final ClassSource? classes;
   final TeacherSource? teachers;
