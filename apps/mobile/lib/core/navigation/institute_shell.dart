@@ -1,3 +1,5 @@
+import 'package:tuition_mobile_app/features/teachers/data/teacher_repository.dart';
+import 'package:tuition_mobile_app/features/teachers/presentation/teacher_screen.dart';
 import 'package:tuition_mobile_app/features/classes/data/session_repository.dart';
 import 'package:tuition_mobile_app/features/classes/data/timetable_repository.dart';
 import 'package:tuition_mobile_app/features/classes/data/fee_repository.dart';
@@ -32,11 +34,17 @@ class _InstituteShellState extends State<InstituteShell> {
       ? TimetableRepository((widget.classSource as ClassRepository).client) : null;
   late final SessionRepository? _sessionSource = widget.classSource is ClassRepository
       ? SessionRepository((widget.classSource as ClassRepository).client) : null;
+  bool _showTeachers = false;
+  late final TeacherSource? _teacherSource = widget.classSource is ClassRepository
+      ? TeacherRepository((widget.classSource as ClassRepository).client) : null;
   InstituteDestination _selected = InstituteDestination.home;
 
   @override
   void didUpdateWidget(covariant InstituteShell oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!widget.institute.isOwner || oldWidget.institute.id != widget.institute.id) {
+      _showTeachers = false;
+    }
     if (oldWidget.institute.id != widget.institute.id ||
         !visibleDestinations(widget.institute).contains(_selected)) {
       _selected = InstituteDestination.home;
@@ -45,7 +53,7 @@ class _InstituteShellState extends State<InstituteShell> {
 
   void _select(InstituteDestination destination) {
     if (!visibleDestinations(widget.institute).contains(destination)) return;
-    setState(() => _selected = destination);
+    setState(() { _selected = destination; _showTeachers = false; });
   }
 
   @override
@@ -115,6 +123,10 @@ class _InstituteShellState extends State<InstituteShell> {
 
   Widget _page(BuildContext context) {
     final institute = widget.institute;
+    if (_showTeachers && institute.isOwner && _teacherSource != null) {
+      return TeacherScreen(key: ValueKey(institute.id), source: _teacherSource,
+        instituteId: institute.id, onBack: () => setState(() => _showTeachers = false));
+    }
     if (_selected == InstituteDestination.classes && widget.classSource != null) {
       return ClassScreen(key: ValueKey(institute.id), source: widget.classSource!,
         instituteId: institute.id, canManage: institute.isOwner,
@@ -165,6 +177,9 @@ class _InstituteShellState extends State<InstituteShell> {
               title: const Text('Refresh access'), onTap: widget.onRefresh),
             const Divider(),
             Text('Available modules', style: theme.textTheme.titleMedium),
+            if (institute.isOwner && _teacherSource != null)
+              ListTile(leading: const Icon(Icons.people_outline), title: const Text('Teachers'),
+                onTap: () => setState(() => _showTeachers = true)),
             if (institute.hasPermission('PAYMENT_RECORD')) _planned('Payments', Icons.payments_outlined),
             if (institute.hasPermission('ATTENDANCE_RECORD')) _planned('Attendance', Icons.fact_check_outlined),
             if (institute.hasPermission('REPORT_VIEW') || institute.hasPermission('REPORT_EXPORT'))
