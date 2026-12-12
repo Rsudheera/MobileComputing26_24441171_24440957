@@ -156,7 +156,7 @@ class _RecipientFormState extends State<RecipientForm>{
       title:Text('Configure ${widget.purpose.replaceAll('_',' ')}'),
       content:SizedBox(width:440,child:SingleChildScrollView(child:Column(
         mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
-          DropdownButtonFormField<String>(initialValue:_type,
+          DropdownButtonFormField<String>(value:_type,
             decoration:const InputDecoration(labelText:'Recipient type'),
             items:[for(final type in widget.purpose=='ATTENDANCE'
               ? ['GUARDIAN']:['STUDENT','GUARDIAN'])
@@ -166,16 +166,16 @@ class _RecipientFormState extends State<RecipientForm>{
               _guardianId=null;
             })),
           if(guardianSelected)DropdownButtonFormField<String>(
-            initialValue:_guardianId,decoration:const InputDecoration(labelText:'Linked guardian'),
+            value:_guardianId,decoration:const InputDecoration(labelText:'Linked guardian'),
             items:[for(final guardian in widget.guardians)
               DropdownMenuItem(value:guardian.id,child:Text(guardian.name,overflow:TextOverflow.ellipsis))],
             onChanged:(value)=>setState(()=>_guardianId=value)),
-          DropdownButtonFormField<String>(initialValue:_channel,
+          DropdownButtonFormField<String>(value:_channel,
             decoration:const InputDecoration(labelText:'Channel'),
             items:[for(final channel in widget.purpose=='CARD'?['EMAIL','WHATSAPP']:['SMS'])
               DropdownMenuItem(value:channel,child:Text(channel))],
             onChanged:(value)=>setState(()=>_channel=value??_channel)),
-          DropdownButtonFormField<String>(initialValue:_permission,
+          DropdownButtonFormField<String>(value:_permission,
             decoration:const InputDecoration(labelText:'Permission status'),
             items:[for(final permission in widget.purpose=='ATTENDANCE'
               ? ['RECORDED']:['RECORDED','NOT_REQUIRED'])
