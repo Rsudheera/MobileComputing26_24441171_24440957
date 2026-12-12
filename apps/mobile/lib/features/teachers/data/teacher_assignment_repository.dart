@@ -1,3 +1,4 @@
+import 'teacher_conflict_error.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class TeacherAssignment {
@@ -94,15 +95,12 @@ class TeacherAssignmentRepository implements ClassAssignmentSource {
 }
 
 String assignmentError(Object error) {
+  final teacherMessage = teacherConflictMessage(error);
+  if (teacherMessage != null) return teacherMessage;
   if (error is PostgrestException) {
     if (error.code == '42501') return 'Only an active owner administrator can manage assignments.';
     if (error.code == '23P01') {
-      switch (error.details) {
-        case 'TEACHER_SESSION_CONFLICT': return 'Teacher has an overlapping session.';
-        case 'TEACHER_TIMETABLE_CONFLICT': return 'Teacher has an overlapping weekly timetable.';
-        case 'TEACHER_CALENDAR_CONFLICT': return 'Teacher has an overlapping planned or dated lesson.';
-        default: return 'Assignment overlaps an existing assignment or schedule.';
-      }
+      return 'Assignment overlaps an existing assignment or schedule.';
     }
     if (error.code == '22023') return 'Assignment or dates are no longer valid. Check active records and dates.';
   }

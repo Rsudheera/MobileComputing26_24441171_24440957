@@ -1,3 +1,4 @@
+import '../../teachers/data/teacher_conflict_error.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class ClassSession {
@@ -72,6 +73,8 @@ class SessionRepository {
   }
 }
 String sessionError(Object error) {
+  final teacherMessage = teacherConflictMessage(error);
+  if (teacherMessage != null) return teacherMessage;
   if (error is PostgrestException) {
     if (error.code == '23P01') {
       return 'Session conflict. No changes were saved.';
