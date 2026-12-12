@@ -35,10 +35,10 @@ class _RecipientSectionState extends State<RecipientSection> {
   void _refresh({bool notify=true}) {
     final generation=++_generation;
     _future=_load().then((value){
-      if(!mounted||_generation!=generation)throw StateError('Stale recipient data');
+      if(!mounted||_generation!=generation) { throw StateError('Stale recipient data'); }
       return value;
     });
-    if(notify&&mounted)setState((){});
+    if(notify&&mounted) { setState((){}); }
   }
   @override
   void didUpdateWidget(covariant RecipientSection old){
@@ -52,27 +52,27 @@ class _RecipientSectionState extends State<RecipientSection> {
   @override
   void dispose(){_generation++;super.dispose();}
   Future<void> _configure(_RecipientData data,String purpose) async {
-    if(_busy||!widget.canManage)return;
+    if(_busy||!widget.canManage) { return; }
     final activeGuardians=data.links.where((l)=>l.active)
       .map((l)=>data.guardians.where((g)=>g.id==l.guardianId&&g.active))
       .expand((v)=>v).toList();
     final selection=await showDialog<RecipientChoice>(context:context,builder:(_)=>
       RecipientForm(purpose:purpose,guardians:activeGuardians));
-    if(!mounted||selection==null)return;
+    if(!mounted||selection==null) { return; }
     await _mutate(()=>widget.source.configure(widget.instituteId,widget.studentId,selection));
   }
   Future<void> _revoke(RecipientRecord record) async {
-    if(_busy||!widget.canManage)return;
+    if(_busy||!widget.canManage) { return; }
     final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
       title:const Text('Revoke notification recipient?'),
       content:Text('Revoke the current ${record.purpose} recipient? This keeps a historical record and does not send a message.'),
       actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),
         FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Revoke'))]));
-    if(!mounted||confirmed!=true)return;
+    if(!mounted||confirmed!=true) { return; }
     await _mutate(()=>widget.source.revoke(widget.instituteId,record.id));
   }
   Future<void> _mutate(Future<void> Function() action) async {
-    if(_busy||!widget.canManage)return;
+    if(_busy||!widget.canManage) { return; }
     setState((){_busy=true;_message='';});
     String feedback;
     try{
@@ -81,7 +81,7 @@ class _RecipientSectionState extends State<RecipientSection> {
     }catch(error){
       feedback=recipientError(error);
     }
-    if(!mounted)return;
+    if(!mounted) { return; }
     setState((){_busy=false;_message=feedback;});
     _refresh();
   }
