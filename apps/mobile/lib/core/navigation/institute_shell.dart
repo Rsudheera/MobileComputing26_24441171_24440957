@@ -1,3 +1,4 @@
+import 'package:tuition_mobile_app/features/teachers/data/teacher_assignment_repository.dart';
 import 'package:tuition_mobile_app/features/teachers/data/teacher_repository.dart';
 import 'package:tuition_mobile_app/features/teachers/presentation/teacher_screen.dart';
 import 'package:tuition_mobile_app/features/classes/data/session_repository.dart';
@@ -34,6 +35,8 @@ class _InstituteShellState extends State<InstituteShell> {
       ? TimetableRepository((widget.classSource as ClassRepository).client) : null;
   late final SessionRepository? _sessionSource = widget.classSource is ClassRepository
       ? SessionRepository((widget.classSource as ClassRepository).client) : null;
+  late final TeacherAssignmentSource? _assignmentSource = widget.classSource is ClassRepository
+      ? TeacherAssignmentRepository((widget.classSource as ClassRepository).client) : null;
   bool _showTeachers = false;
   late final TeacherSource? _teacherSource = widget.classSource is ClassRepository
       ? TeacherRepository((widget.classSource as ClassRepository).client) : null;
@@ -125,7 +128,8 @@ class _InstituteShellState extends State<InstituteShell> {
     final institute = widget.institute;
     if (_showTeachers && institute.isOwner && _teacherSource != null) {
       return TeacherScreen(key: ValueKey(institute.id), source: _teacherSource,
-        instituteId: institute.id, onBack: () => setState(() => _showTeachers = false));
+        instituteId: institute.id, assignmentSource: _assignmentSource,
+        classSource: widget.classSource, timezone: institute.timezone, onBack: () => setState(() => _showTeachers = false));
     }
     if (_selected == InstituteDestination.classes && widget.classSource != null) {
       return ClassScreen(key: ValueKey(institute.id), source: widget.classSource!,
