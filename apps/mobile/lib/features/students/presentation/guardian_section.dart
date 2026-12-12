@@ -81,13 +81,13 @@ class _GuardianSectionState extends State<GuardianSection> {
   }
   Future<void> _unlink(GuardianLink link) async {
     if(!await _confirm('Unlink guardian?',
-      'This soft-deactivates the student relationship but preserves history. Revoke any active recipient selections for this guardian first.'))return;
+      'This soft-deactivates the student relationship but preserves history. Revoke any active recipient selections for this guardian first.')) { return; }
     await _mutate(()=>widget.source.unlink(widget.instituteId,widget.studentId,link.guardianId));
   }
   Future<void> _archive(Guardian guardian) async {
-    if(!widget.isOwner||!widget.canManage)return;
+    if(!widget.isOwner||!widget.canManage) { return; }
     if(!await _confirm('Archive guardian?',
-      'Unlink this guardian from all students and revoke active notification recipients first. The record and history remain.'))return;
+      'Unlink this guardian from all students and revoke active notification recipients first. The record and history remain.')) { return; }
     await _mutate(()=>widget.source.archive(widget.instituteId,guardian.id));
   }
   @override
@@ -101,10 +101,10 @@ class _GuardianSectionState extends State<GuardianSection> {
     if(_message.isNotEmpty)Text(_message),
     if(_busy)const LinearProgressIndicator(),
     FutureBuilder<_GuardianData>(future:_future,builder:(context,snapshot){
-      if(snapshot.connectionState!=ConnectionState.done)return const Center(child:CircularProgressIndicator());
-      if(snapshot.hasError||!snapshot.hasData)return Column(children:[
+      if(snapshot.connectionState!=ConnectionState.done) { return const Center(child:CircularProgressIndicator()); }
+      if(snapshot.hasError||!snapshot.hasData) { return Column(children:[
         const Text('Unable to load guardian relationships.'),
-        TextButton(onPressed:_refresh,child:const Text('Retry guardians'))]);
+        TextButton(onPressed:_refresh,child:const Text('Retry guardians'))]); }
       final data=snapshot.requireData;
       final byId={for(final g in data.guardians)g.id:g};
       final linked=data.links.where((l)=>l.active).toList();
