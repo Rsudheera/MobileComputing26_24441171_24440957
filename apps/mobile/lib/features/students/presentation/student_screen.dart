@@ -1,3 +1,6 @@
+import '../../classes/data/class_repository.dart';
+import '../../enrolments/data/enrolment_repository.dart';
+import '../../enrolments/presentation/student_enrolment_section.dart';
 import '../data/recipient_repository.dart';
 import 'recipient_section.dart';
 import '../data/guardian_repository.dart';
@@ -6,7 +9,11 @@ import 'package:flutter/material.dart';
 import '../data/student_repository.dart';
 
 class StudentScreen extends StatefulWidget {
-  const StudentScreen({super.key,required this.source,required this.instituteId,required this.isOwner,this.guardianSource,this.recipientSource});
+  const StudentScreen({super.key,required this.source,required this.instituteId,required this.isOwner,this.guardianSource,this.recipientSource,this.enrolmentSource,this.classSource,
+    this.timezone='Asia/Colombo'});
+  final EnrolmentSource? enrolmentSource;
+  final ClassSource? classSource;
+  final String timezone;
   final RecipientSource? recipientSource;
   final GuardianSource? guardianSource;
   final StudentSource source;
@@ -117,6 +124,11 @@ class _StudentScreenState extends State<StudentScreen> {
         if(student.active) FilledButton(onPressed:_busy?null:()=>_form(student),child:const Text('Edit student')),
         if(student.active&&widget.isOwner)
           OutlinedButton(onPressed:_busy?null:()=>_archive(student),child:const Text('Archive student')),
+        if(widget.enrolmentSource!=null&&widget.classSource!=null)
+          StudentEnrolmentSection(key:ValueKey('enrolments-${student.id}'),
+            source:widget.enrolmentSource!,classes:widget.classSource!,
+            instituteId:widget.instituteId,studentId:student.id,
+            timezone:widget.timezone,canManage:student.active&&!_busy),
         if(widget.guardianSource!=null)
           GuardianSection(key:ValueKey('guardians-${student.id}'),source:widget.guardianSource!,
             instituteId:widget.instituteId,studentId:student.id,
