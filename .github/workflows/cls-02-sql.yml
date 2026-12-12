@@ -60,8 +60,8 @@ jobs:
           psql_ci -1 < supabase/migrations/20261211172728_per_03_teacher_assignments.sql
           # Execute the tracked teacher scheduling conflict migration exactly once.
           psql_ci -1 < supabase/migrations/20261212032342_per_03_teacher_scheduling_conflicts.sql
-          # PER-03.5 candidate; deployment pending.
-          psql_ci -1 < supabase/drafts/per-03-student-management.sql
+          # Execute the tracked student management migration exactly once.
+          psql_ci -1 < supabase/migrations/20261212034746_per_03_student_management.sql
       - name: Run rollback-only class operation assertions
         shell: bash
         env:
