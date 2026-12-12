@@ -19,7 +19,7 @@ void main() {
     expect(details.toJson()['email'],isNull);
     expect(validateGuardian(details),isNull);
     expect(validateGuardian(const GuardianDetail('','', '')),isNotNull);
-    expect(validateRelationship('A'*101),isNotNull);
+    expect(validateRelationship(List.filled(101, 'A').join()),isNotNull);
   });
   test('permission and primary uniqueness failures get actionable messages',(){
     expect(guardianError(PostgrestException(message:'denied',code:'42501')),contains('denied'));

@@ -109,6 +109,8 @@ class _GuardianSectionState extends State<GuardianSection> {
       final byId={for(final g in data.guardians)g.id:g};
       final linked=data.links.where((l)=>l.active).toList();
       final history=data.links.where((l)=>!l.active).toList();
+      final linkedIds=data.links.where((l)=>l.active).map((l)=>l.guardianId).toSet();
+      final unlinked=data.guardians.where((g)=>g.active&&!linkedIds.contains(g.id)).toList();
       return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         if(widget.canManage)...[
           FilledButton.icon(onPressed:_busy?null:()=>_link(data),
@@ -119,6 +121,13 @@ class _GuardianSectionState extends State<GuardianSection> {
         if(linked.isEmpty)const Text('No active guardian relationships.'),
         for(final link in linked)
           _guardianTile(link,byId[link.guardianId]),
+        if(widget.isOwner&&widget.canManage&&unlinked.isNotEmpty)...[
+          ExpansionTile(title:const Text('Unlinked guardians in institute'),children:[
+            for(final g in unlinked)ListTile(title:Text(g.name),subtitle:Text(g.phone),
+              trailing:TextButton(onPressed:_busy?null:()=>_archive(g),
+                child:const Text('Archive'))),
+          ]),
+        ],
         if(history.isNotEmpty)...[
           Padding(padding:const EdgeInsets.only(top:8),child:Text('Inactive relationship history',
             style:Theme.of(context).textTheme.titleMedium)),
