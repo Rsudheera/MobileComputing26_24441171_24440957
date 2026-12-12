@@ -1,0 +1,3488 @@
+{
+  "info": {
+    "name": "ENR-02.1 — Development enrolment lifecycle HTTP regression",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Run only after verified deployment. Existing synthetic development environment, allowFixtureCreation=YES and enrolmentDeploymentConfirmed=YES. One full ordered run. Creates synthetic classes, students, teacher and enrolment records. Tests future-dated withdrawal preserving coverage; one A student/class and one nonempty WITHDRAWN enrolment deliberately remain unarchived until cutoff (enrMid, local today+7); all other created enrolments are cancelled and other fixtures archived. Do not bypass archive/history guards. Positive completion and delegated staff tests are isolated SQL only. No payments, attendance, messages or real data."
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const required=[\"publishableKey\",\"ownerAEmail\",\"ownerAPassword\",\"ownerBEmail\",\"ownerBPassword\",\"staffEmail\",\"staffPassword\",\"ownerAInstituteId\",\"ownerBInstituteId\"];const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+          "if(pm.environment.get(\"baseUrl\")!==\"https://gbyvposqacszorbagsuy.supabase.co\"||pm.environment.get(\"allowFixtureCreation\")!==\"YES\"||required.some(k=>!pm.environment.get(k))||!uuid.test(pm.environment.get(\"ownerAInstituteId\"))||!uuid.test(pm.environment.get(\"ownerBInstituteId\"))){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.skipRequest();throw new Error(\"Development-only environment and explicit fixture opt-in required\");}",
+          "if(pm.environment.get(\"enrolmentDeploymentConfirmed\")!==\"YES\"){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.skipRequest();throw new Error(\"ENR-02 deployment confirmation required\");}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Login Owner A",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/v1/token?grant_type=password",
+        "body": {
+          "mode": "raw",
+          "raw": "{{cls02LoginBody}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set(\"cls02Ready\",\"NO\");[\"A\",\"B\",\"S\"].forEach(x=>{pm.variables.unset(\"cls02Token\"+x);pm.variables.unset(\"cls02User\"+x);});",
+              "[\"cls02Class\",\"cls02Rule\",\"cls02Session\",\"cls02Replacement\",\"cls02ForeignClass\"].forEach(k=>pm.variables.unset(k));",
+              "const tag=pm.variables.replaceIn(\"{{$guid}}\").replace(/-/g,\"\").slice(0,16).toUpperCase();",
+              "pm.variables.set(\"cls02Code\",\"CLS02-\"+tag);pm.variables.set(\"cls02Venue\",\"CLS02 synthetic \"+tag);",
+              "const local=new Date(Date.now()+19800000);",
+              "function day(n){const d=new Date(Date.UTC(local.getUTCFullYear(),local.getUTCMonth(),local.getUTCDate()+n));return d.toISOString().slice(0,10);}",
+              "pm.variables.set(\"cls02Day\",day(7));pm.variables.set(\"cls02Next\",day(8));pm.variables.set(\"cls02Later\",day(37));",
+              "const email=pm.environment.get(\"ownerAEmail\"), password=pm.environment.get(\"ownerAPassword\");if(!email||!password){pm.execution.skipRequest();throw new Error(\"Missing local test credentials\");}pm.variables.set(\"cls02LoginBody\",JSON.stringify({email,password}));",
+              "[\"recFirst\",\"recSecond\",\"recThird\",\"recReplacement\",\"recManual\"].forEach(k=>pm.variables.unset(k));",
+              "const monday=7+((8-local.getUTCDay())%7);",
+              "[[\"recFrom\",monday],[\"recSecondDay\",monday+7],[\"recThirdDay\",monday+14],[\"recTo\",monday+21],[\"recReplacementDay\",monday+8],[\"recConflictDay\",monday+28],[\"recConflictEnd\",monday+35],[\"recTooFar\",monday+91]].forEach(([k,n])=>pm.variables.set(k,day(n)));",
+              "[\"teacherA\",\"teacherB\",\"teacherShared\"].forEach(k=>pm.variables.unset(k));",
+              "pm.variables.set(\"teacherCode\",\"TAPI-\"+pm.variables.replaceIn(\"{{$guid}}\").replace(/-/g,\"\").slice(0,16).toUpperCase());",
+              "[\"asgC1\",\"asgC2\",\"asgT1\",\"asgT2\",\"asgBClass\",\"asgBTeacher\",\"asgB\",\"asg1\",\"asg2\",\"asg3\",\"asg4\"].forEach(k=>pm.variables.unset(k));",
+              "pm.variables.set(\"asgCode\",\"ASG-\"+pm.variables.replaceIn(\"{{$guid}}\").replace(/-/g,\"\").slice(0,16).toUpperCase());",
+              "[[\"asgToday\",0],[\"asgNext\",10],[\"asgLater\",20],[\"asgOverlap\",5],[\"asgYesterday\",-1]].forEach(([k,n])=>pm.variables.set(k,day(n)));",
+              "[\"tcfC1\",\"tcfC2\",\"tcfC3\",\"tcfC4\",\"tcfT1\",\"tcfT2\",\"tcfA1\",\"tcfA2\",\"tcfA3\",\"tcfA4\",\"tcfA5\",\"tcfR1\",\"tcfR2\",\"tcfS1\",\"tcfS2\",\"tcfS3\",\"tcfS4\",\"tcfS5\",\"tcfReplacement\"].forEach(k=>pm.variables.unset(k));",
+              "pm.variables.set(\"tcfCode\",\"TCF-\"+pm.variables.replaceIn(\"{{$guid}}\").replace(/-/g,\"\").slice(0,16).toUpperCase());",
+              "[[\"tcfMonday\",monday],[\"tcfTuesday\",monday+1],[\"tcfFriday\",monday+4],[\"tcfNextMonday\",monday+7]].forEach(([k,n])=>pm.variables.set(k,day(n)));",
+              "[\"stu1\",\"stu2\",\"stu3\",\"stuB\"].forEach(k=>pm.variables.unset(k));",
+              "pm.variables.set(\"stuCode\",\"STU-\"+pm.variables.replaceIn(\"{{$guid}}\").replace(/-/g,\"\").slice(0,16).toUpperCase());",
+              "[\"intA\",\"intB\",\"intSibling\",\"intGA\",\"intGB\",\"intRA1\",\"intRA2\",\"intRB1\",\"intRB2\",\"intCursor\"].forEach(k=>pm.variables.unset(k));",
+              "pm.variables.set(\"intCode\",\"INT-\"+pm.variables.replaceIn(\"{{$guid}}\").replace(/-/g,\"\").slice(0,16).toUpperCase());",
+              "[\"enrC1\",\"enrC2\",\"enrCB\",\"enrS1\",\"enrS2\",\"enrSB\",\"enrT\",\"enrTA1\",\"enrTA2\",\"enrE1\",\"enrE2\",\"enrE3\",\"enrE4\",\"enrE5\",\"enrEB\"].forEach(k=>pm.variables.unset(k));",
+              "pm.variables.set(\"enrCode\",\"ENR-\"+pm.variables.replaceIn(\"{{$guid}}\").replace(/-/g,\"\").slice(0,16).toUpperCase());",
+              "[[ \"enrToday\",0],[\"enrYesterday\",-1],[\"enrStart\",2],[\"enrMid\",7],[\"enrEnd\",12],[\"enrLater\",22]].forEach(([k,n])=>pm.variables.set(k,day(n)));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();requireOk(pm.response.code===200&&typeof b.access_token===\"string\"&&!!b.user?.id,\"Owner A login passed\");pm.variables.set(\"cls02TokenA\",b.access_token);pm.variables.set(\"cls02UserA\",b.user.id);pm.variables.unset(\"cls02LoginBody\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Login Owner B",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/v1/token?grant_type=password",
+        "body": {
+          "mode": "raw",
+          "raw": "{{cls02LoginBody}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const email=pm.environment.get(\"ownerBEmail\"), password=pm.environment.get(\"ownerBPassword\");if(!email||!password){pm.execution.skipRequest();throw new Error(\"Missing local test credentials\");}pm.variables.set(\"cls02LoginBody\",JSON.stringify({email,password}));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();requireOk(pm.response.code===200&&typeof b.access_token===\"string\"&&!!b.user?.id,\"Owner B login passed\");pm.variables.set(\"cls02TokenB\",b.access_token);pm.variables.set(\"cls02UserB\",b.user.id);pm.variables.unset(\"cls02LoginBody\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Login Restricted staff",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/v1/token?grant_type=password",
+        "body": {
+          "mode": "raw",
+          "raw": "{{cls02LoginBody}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const email=pm.environment.get(\"staffEmail\"), password=pm.environment.get(\"staffPassword\");if(!email||!password){pm.execution.skipRequest();throw new Error(\"Missing local test credentials\");}pm.variables.set(\"cls02LoginBody\",JSON.stringify({email,password}));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();requireOk(pm.response.code===200&&typeof b.access_token===\"string\"&&!!b.user?.id,\"Restricted staff login passed\");pm.variables.set(\"cls02TokenS\",b.access_token);pm.variables.set(\"cls02UserS\",b.user.id);pm.variables.unset(\"cls02LoginBody\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Confirm synthetic institute A",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/institutes?id=eq.{{ownerAInstituteId}}&select=id,name,timezone,status"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();requireOk(pm.response.code===200&&Array.isArray(b)&&b.length===1&&b[0].id===pm.environment.get(\"ownerAInstituteId\")&&b[0].name.startsWith(\"Synthetic integration ownerA \")&&b[0].timezone===\"Asia/Colombo\"&&b[0].status===\"ACTIVE\",\"Correct synthetic institute A\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Confirm synthetic institute B",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenB}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/institutes?id=eq.{{ownerBInstituteId}}&select=id,name,timezone,status"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();requireOk(pm.response.code===200&&Array.isArray(b)&&b.length===1&&b[0].id===pm.environment.get(\"ownerBInstituteId\")&&b[0].name.startsWith(\"Synthetic integration ownerB \")&&b[0].timezone===\"Asia/Colombo\"&&b[0].status===\"ACTIVE\",\"Correct synthetic institute B\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify membership A",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/institute_memberships?institute_id=eq.{{ownerAInstituteId}}&user_id=eq.{{cls02UserA}}&select=id,role,status"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();requireOk(pm.response.code===200&&Array.isArray(b)&&b.length===1&&b[0].role===\"OWNER_ADMIN\"&&b[0].status===\"ACTIVE\",\"Expected active membership A\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify membership B",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenB}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/institute_memberships?institute_id=eq.{{ownerBInstituteId}}&user_id=eq.{{cls02UserB}}&select=id,role,status"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();requireOk(pm.response.code===200&&Array.isArray(b)&&b.length===1&&b[0].role===\"OWNER_ADMIN\"&&b[0].status===\"ACTIVE\",\"Expected active membership B\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify membership S",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenS}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/institute_memberships?institute_id=eq.{{ownerAInstituteId}}&user_id=eq.{{cls02UserS}}&select=id,role,status"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();requireOk(pm.response.code===200&&Array.isArray(b)&&b.length===1&&b[0].role===\"ADMIN_STAFF\"&&b[0].status===\"ACTIVE\",\"Expected active membership S\");",
+              "requireOk(pm.environment.get(\"ownerAInstituteId\")!==pm.environment.get(\"ownerBInstituteId\")&&new Set([pm.variables.get(\"cls02UserA\"),pm.variables.get(\"cls02UserB\"),pm.variables.get(\"cls02UserS\")]).size===3,\"Distinct institutes and identities\");pm.variables.set(\"cls02Ready\",\"YES\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create B class",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenB}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/class_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerBInstituteId}}\",\n  \"operation\": \"CREATE_CLASS\",\n  \"payload\": {\n    \"class_code\": \"{{enrCode}}-B\",\n    \"name\": \"Synthetic B class\",\n    \"subject\": \"Math\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&b.operation===\"CREATE_CLASS\"&&typeof b.id===\"string\",\"Create B class\");",
+              "pm.variables.set(\"enrCB\",b.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create B student",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenB}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/student_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerBInstituteId}}\",\n  \"operation\": \"CREATE_STUDENT\",\n  \"payload\": {\n    \"student_code\": \"{{enrCode}}-B\",\n    \"full_name\": \"Synthetic B student\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&b.operation===\"CREATE_STUDENT\"&&typeof b.id===\"string\",\"Create B student\");",
+              "pm.variables.set(\"enrSB\",b.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create B enrolment",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenB}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/enrolment_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerBInstituteId}}\",\n  \"operation\": \"CREATE_ENROLMENT\",\n  \"payload\": {\n    \"student_id\": \"{{enrSB}}\",\n    \"class_id\": \"{{enrCB}}\",\n    \"start_date\": \"{{enrStart}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&b.operation===\"CREATE_ENROLMENT\"&&typeof b.id===\"string\"&&(b.status==='ACTIVE'&&b.end_date===null),\"Create B enrolment\");",
+              "pm.variables.set(\"enrEB\",b.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create A class 1",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/class_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"CREATE_CLASS\",\n  \"payload\": {\n    \"class_code\": \"{{enrCode}}-1\",\n    \"name\": \"Synthetic A class 1\",\n    \"subject\": \"Math\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&b.operation===\"CREATE_CLASS\"&&typeof b.id===\"string\",\"Create A class 1\");",
+              "pm.variables.set(\"enrC1\",b.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create A student 1",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/student_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"CREATE_STUDENT\",\n  \"payload\": {\n    \"student_code\": \"{{enrCode}}-1\",\n    \"full_name\": \"Synthetic {{enrCode}} student 1\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&b.operation===\"CREATE_STUDENT\"&&typeof b.id===\"string\",\"Create A student 1\");",
+              "pm.variables.set(\"enrS1\",b.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create A class 2",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/class_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"CREATE_CLASS\",\n  \"payload\": {\n    \"class_code\": \"{{enrCode}}-2\",\n    \"name\": \"Synthetic A class 2\",\n    \"subject\": \"Science\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&b.operation===\"CREATE_CLASS\"&&typeof b.id===\"string\",\"Create A class 2\");",
+              "pm.variables.set(\"enrC2\",b.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create A student 2",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/student_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"CREATE_STUDENT\",\n  \"payload\": {\n    \"student_code\": \"{{enrCode}}-2\",\n    \"full_name\": \"Synthetic {{enrCode}} student 2\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&b.operation===\"CREATE_STUDENT\"&&typeof b.id===\"string\",\"Create A student 2\");",
+              "pm.variables.set(\"enrS2\",b.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create A teacher",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/teacher_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"CREATE_TEACHER\",\n  \"payload\": {\n    \"teacher_code\": \"{{enrCode}}\",\n    \"full_name\": \"Synthetic {{enrCode}} teacher\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&b.operation===\"CREATE_TEACHER\"&&typeof b.id===\"string\",\"Create A teacher\");",
+              "pm.variables.set(\"enrT\",b.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Assign teacher to class 1",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/teacher_assignment_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"ASSIGN_TEACHER\",\n  \"payload\": {\n    \"teacher_id\": \"{{enrT}}\",\n    \"class_id\": \"{{enrC1}}\",\n    \"effective_from\": \"{{enrStart}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&b.operation===\"ASSIGN_TEACHER\"&&typeof b.id===\"string\",\"Assign teacher to class 1\");",
+              "pm.variables.set(\"enrTA1\",b.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Assign teacher to class 2",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/teacher_assignment_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"ASSIGN_TEACHER\",\n  \"payload\": {\n    \"teacher_id\": \"{{enrT}}\",\n    \"class_id\": \"{{enrC2}}\",\n    \"effective_from\": \"{{enrStart}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&b.operation===\"ASSIGN_TEACHER\"&&typeof b.id===\"string\",\"Assign teacher to class 2\");",
+              "pm.variables.set(\"enrTA2\",b.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Enrol student in first class",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/enrolment_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"CREATE_ENROLMENT\",\n  \"payload\": {\n    \"student_id\": \"{{enrS1}}\",\n    \"class_id\": \"{{enrC1}}\",\n    \"start_date\": \"{{enrStart}}\",\n    \"end_date\": \"{{enrEnd}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&b.operation===\"CREATE_ENROLMENT\"&&typeof b.id===\"string\"&&(b.status==='ACTIVE'),\"Enrol student in first class\");",
+              "pm.variables.set(\"enrE1\",b.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Enrol same student in second class",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/enrolment_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"CREATE_ENROLMENT\",\n  \"payload\": {\n    \"student_id\": \"{{enrS1}}\",\n    \"class_id\": \"{{enrC2}}\",\n    \"start_date\": \"{{enrStart}}\",\n    \"end_date\": \"{{enrEnd}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&b.operation===\"CREATE_ENROLMENT\"&&typeof b.id===\"string\",\"Enrol same student in second class\");",
+              "pm.variables.set(\"enrE2\",b.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Enrol second student in first class",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/enrolment_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"CREATE_ENROLMENT\",\n  \"payload\": {\n    \"student_id\": \"{{enrS2}}\",\n    \"class_id\": \"{{enrC1}}\",\n    \"start_date\": \"{{enrStart}}\",\n    \"end_date\": \"{{enrEnd}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&b.operation===\"CREATE_ENROLMENT\"&&typeof b.id===\"string\",\"Enrol second student in first class\");",
+              "pm.variables.set(\"enrE3\",b.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Adjacent future enrolment accepted",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/enrolment_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"CREATE_ENROLMENT\",\n  \"payload\": {\n    \"student_id\": \"{{enrS1}}\",\n    \"class_id\": \"{{enrC1}}\",\n    \"start_date\": \"{{enrEnd}}\",\n    \"end_date\": null\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&b.operation===\"CREATE_ENROLMENT\"&&typeof b.id===\"string\",\"Adjacent future enrolment accepted\");",
+              "pm.variables.set(\"enrE4\",b.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Class one roster is distinct",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/enrolments?class_id=eq.{{enrC1}}&start_date=lte.{{enrStart}}&or=(end_date.is.null,end_date.gt.{{enrStart}})&select=id,student_id"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&Array.isArray(b)&&(b.length===2&&b.some(x=>x.student_id===pm.variables.get('enrS1'))&&b.some(x=>x.student_id===pm.variables.get('enrS2'))),\"Class one roster is distinct\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Class two roster is distinct",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/enrolments?class_id=eq.{{enrC2}}&start_date=lte.{{enrStart}}&or=(end_date.is.null,end_date.gt.{{enrStart}})&select=id,student_id"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&Array.isArray(b)&&(b.length===1&&b[0].student_id===pm.variables.get('enrS1')),\"Class two roster is distinct\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Same teacher assigned to both classes",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/class_teacher_assignments?teacher_id=eq.{{enrT}}&select=class_id"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&Array.isArray(b)&&(b.length===2&&new Set(b.map(x=>x.class_id)).size===2),\"Same teacher assigned to both classes\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Exact duplicate rejected",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/enrolment_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"CREATE_ENROLMENT\",\n  \"payload\": {\n    \"student_id\": \"{{enrS1}}\",\n    \"class_id\": \"{{enrC1}}\",\n    \"start_date\": \"{{enrStart}}\",\n    \"end_date\": \"{{enrEnd}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code>=400&&pm.response.code<500&&b.code===\"23P01\"&&(b.details==='ENROLMENT_PERIOD_CONFLICT'),\"Exact duplicate rejected\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Partial overlap rejected",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/enrolment_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"CREATE_ENROLMENT\",\n  \"payload\": {\n    \"student_id\": \"{{enrS1}}\",\n    \"class_id\": \"{{enrC1}}\",\n    \"start_date\": \"{{enrMid}}\",\n    \"end_date\": \"{{enrLater}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code>=400&&pm.response.code<500&&b.code===\"23P01\",\"Partial overlap rejected\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Backdated start rejected",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/enrolment_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"CREATE_ENROLMENT\",\n  \"payload\": {\n    \"student_id\": \"{{enrS1}}\",\n    \"class_id\": \"{{enrC1}}\",\n    \"start_date\": \"{{enrYesterday}}\",\n    \"end_date\": \"{{enrEnd}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code>=400&&pm.response.code<500&&b.code===\"22023\",\"Backdated start rejected\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Zero-day new enrolment rejected",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/enrolment_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"CREATE_ENROLMENT\",\n  \"payload\": {\n    \"student_id\": \"{{enrS1}}\",\n    \"class_id\": \"{{enrC1}}\",\n    \"start_date\": \"{{enrStart}}\",\n    \"end_date\": \"{{enrStart}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code>=400&&pm.response.code<500&&b.code===\"22023\",\"Zero-day new enrolment rejected\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Invalid calendar date rejected",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/enrolment_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"CREATE_ENROLMENT\",\n  \"payload\": {\n    \"student_id\": \"{{enrS1}}\",\n    \"class_id\": \"{{enrC1}}\",\n    \"start_date\": \"2027-02-30\",\n    \"end_date\": \"{{enrEnd}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code>=400&&pm.response.code<500&&b.code===\"22023\",\"Invalid calendar date rejected\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Foreign student rejected",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/enrolment_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"CREATE_ENROLMENT\",\n  \"payload\": {\n    \"student_id\": \"{{enrSB}}\",\n    \"class_id\": \"{{enrC1}}\",\n    \"start_date\": \"{{enrStart}}\",\n    \"end_date\": \"{{enrEnd}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code>=400&&pm.response.code<500&&b.code===\"22023\",\"Foreign student rejected\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Foreign class rejected",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/enrolment_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"CREATE_ENROLMENT\",\n  \"payload\": {\n    \"student_id\": \"{{enrS1}}\",\n    \"class_id\": \"{{enrCB}}\",\n    \"start_date\": \"{{enrStart}}\",\n    \"end_date\": \"{{enrEnd}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code>=400&&pm.response.code<500&&b.code===\"22023\",\"Foreign class rejected\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Foreign institute write rejected",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenB}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/enrolment_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"CREATE_ENROLMENT\",\n  \"payload\": {\n    \"student_id\": \"{{enrS1}}\",\n    \"class_id\": \"{{enrC1}}\",\n    \"start_date\": \"{{enrStart}}\",\n    \"end_date\": \"{{enrEnd}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code>=400&&pm.response.code<500&&b.code===\"42501\",\"Foreign institute write rejected\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Restricted staff write rejected",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenS}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/enrolment_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"CREATE_ENROLMENT\",\n  \"payload\": {\n    \"student_id\": \"{{enrS1}}\",\n    \"class_id\": \"{{enrC1}}\",\n    \"start_date\": \"{{enrStart}}\",\n    \"end_date\": \"{{enrEnd}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code>=400&&pm.response.code<500&&b.code===\"42501\",\"Restricted staff write rejected\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Foreign enrolment withdrawal rejected",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/enrolment_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"WITHDRAW_ENROLMENT\",\n  \"payload\": {\n    \"enrolment_id\": \"{{enrEB}}\",\n    \"end_date\": \"{{enrStart}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code>=400&&pm.response.code<500&&b.code===\"22023\",\"Foreign enrolment withdrawal rejected\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Owner A cannot read B enrolment",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/enrolments?id=eq.{{enrEB}}&select=id"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&Array.isArray(b)&&(b.length===0),\"Owner A cannot read B enrolment\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Owner B cannot read A enrolment",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenB}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/enrolments?id=eq.{{enrE1}}&select=id"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&Array.isArray(b)&&(b.length===0),\"Owner B cannot read A enrolment\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Restricted staff cannot read enrolment",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenS}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/enrolments?id=eq.{{enrE1}}&select=id"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&Array.isArray(b)&&(b.length===0),\"Restricted staff cannot read enrolment\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GraphQL owner enrolment read",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/graphql/v1",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"query\": \"query EnrolmentRead($id: UUID!) { enrolmentsCollection(filter: {id: {eq: $id}}) { edges { node { id status } } } }\",\n  \"variables\": {\n    \"id\": \"{{enrE1}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "const edges=b.data?.enrolmentsCollection?.edges;requireOk(pm.response.code===200&&!b.errors&&Array.isArray(edges)&&(edges.length===1&&edges[0].node.id===pm.variables.get('enrE1')),\"GraphQL owner enrolment read\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GraphQL foreign enrolment denied",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenB}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/graphql/v1",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"query\": \"query EnrolmentRead($id: UUID!) { enrolmentsCollection(filter: {id: {eq: $id}}) { edges { node { id status } } } }\",\n  \"variables\": {\n    \"id\": \"{{enrE1}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "const edges=b.data?.enrolmentsCollection?.edges;requireOk(pm.response.code===200&&!b.errors&&Array.isArray(edges)&&(edges.length===0),\"GraphQL foreign enrolment denied\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GraphQL restricted staff denied",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenS}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/graphql/v1",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"query\": \"query EnrolmentRead($id: UUID!) { enrolmentsCollection(filter: {id: {eq: $id}}) { edges { node { id status } } } }\",\n  \"variables\": {\n    \"id\": \"{{enrE1}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "const edges=b.data?.enrolmentsCollection?.edges;requireOk(pm.response.code===200&&!b.errors&&Array.isArray(edges)&&(edges.length===0),\"GraphQL restricted staff denied\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Direct enrolment update rejected",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/enrolments?id=eq.{{enrE1}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"WITHDRAWN\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code>=400&&pm.response.code<500&&b.code===\"42501\",\"Direct write denied\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Student archive blocked",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/student_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"ARCHIVE_STUDENT\",\n  \"payload\": {\n    \"student_id\": \"{{enrS1}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code>=400&&pm.response.code<500&&b.code===\"22023\",\"Student archive blocked\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "End first teacher assignment",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/teacher_assignment_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"REMOVE_TEACHER_ASSIGNMENT\",\n  \"payload\": {\n    \"assignment_id\": \"{{enrTA1}}\",\n    \"effective_to\": \"{{enrStart}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&b.operation===\"REMOVE_TEACHER_ASSIGNMENT\"&&typeof b.id===\"string\",\"End first teacher assignment\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Class archive blocked by enrolments",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/class_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"ARCHIVE_CLASS\",\n  \"payload\": {\n    \"class_id\": \"{{enrC1}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code>=400&&pm.response.code<500&&b.code===\"22023\",\"Class archive blocked by enrolments\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "End-date extension rejected",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/enrolment_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"WITHDRAW_ENROLMENT\",\n  \"payload\": {\n    \"enrolment_id\": \"{{enrE1}}\",\n    \"end_date\": \"{{enrLater}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code>=400&&pm.response.code<500&&b.code===\"22023\",\"End-date extension rejected\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Future completion rejected",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/enrolment_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"COMPLETE_ENROLMENT\",\n  \"payload\": {\n    \"enrolment_id\": \"{{enrE1}}\",\n    \"end_date\": \"{{enrMid}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code>=400&&pm.response.code<500&&b.code===\"22023\",\"Future completion rejected\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Withdraw first enrolment at future cutoff",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/enrolment_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"WITHDRAW_ENROLMENT\",\n  \"payload\": {\n    \"enrolment_id\": \"{{enrE1}}\",\n    \"end_date\": \"{{enrMid}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&b.operation===\"WITHDRAW_ENROLMENT\"&&typeof b.id===\"string\"&&(b.status==='WITHDRAWN'&&b.end_date===pm.variables.get('enrMid')),\"Withdraw first enrolment at future cutoff\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Identical withdrawal replay",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/enrolment_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"WITHDRAW_ENROLMENT\",\n  \"payload\": {\n    \"enrolment_id\": \"{{enrE1}}\",\n    \"end_date\": \"{{enrMid}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&b.operation===\"WITHDRAW_ENROLMENT\"&&typeof b.id===\"string\"&&(b.id===pm.variables.get('enrE1')),\"Identical withdrawal replay\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Audit exactly one creation and withdrawal",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/audit_events?entity_type=eq.enrolments&entity_id=eq.{{enrE1}}&select=action"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&Array.isArray(b)&&(b.length===2&&b.some(x=>x.action==='CREATE_ENROLMENT')&&b.some(x=>x.action==='WITHDRAW_ENROLMENT')),\"Audit exactly one creation and withdrawal\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Withdrawn status retains prior date coverage",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/enrolments?id=eq.{{enrE1}}&start_date=lte.{{enrStart}}&or=(end_date.is.null,end_date.gt.{{enrStart}})&select=id,status"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&Array.isArray(b)&&(b.length===1&&b[0].status==='WITHDRAWN'),\"Withdrawn status retains prior date coverage\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Withdrawn coverage ends at cutoff",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/enrolments?id=eq.{{enrE1}}&start_date=lte.{{enrMid}}&or=(end_date.is.null,end_date.gt.{{enrMid}})&select=id"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&Array.isArray(b)&&(b.length===0),\"Withdrawn coverage ends at cutoff\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Overlap with closed but covered period rejected",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/enrolment_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"CREATE_ENROLMENT\",\n  \"payload\": {\n    \"student_id\": \"{{enrS1}}\",\n    \"class_id\": \"{{enrC1}}\",\n    \"start_date\": \"{{enrStart}}\",\n    \"end_date\": \"{{enrMid}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code>=400&&pm.response.code<500&&b.code===\"23P01\",\"Overlap with closed but covered period rejected\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Re-enrol from cutoff in separate period",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/enrolment_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"CREATE_ENROLMENT\",\n  \"payload\": {\n    \"student_id\": \"{{enrS1}}\",\n    \"class_id\": \"{{enrC1}}\",\n    \"start_date\": \"{{enrMid}}\",\n    \"end_date\": \"{{enrEnd}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&b.operation===\"CREATE_ENROLMENT\"&&typeof b.id===\"string\",\"Re-enrol from cutoff in separate period\");",
+              "pm.variables.set(\"enrE5\",b.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Closed enrolment cannot change",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/enrolment_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"WITHDRAW_ENROLMENT\",\n  \"payload\": {\n    \"enrolment_id\": \"{{enrE1}}\",\n    \"end_date\": \"{{enrStart}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code>=400&&pm.response.code<500&&b.code===\"22023\",\"Closed enrolment cannot change\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Cancel future enrE2",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/enrolment_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"WITHDRAW_ENROLMENT\",\n  \"payload\": {\n    \"enrolment_id\": \"{{enrE2}}\",\n    \"end_date\": \"{{enrStart}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&b.operation===\"WITHDRAW_ENROLMENT\"&&typeof b.id===\"string\",\"Cancel future enrE2\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Cancel future enrE3",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/enrolment_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"WITHDRAW_ENROLMENT\",\n  \"payload\": {\n    \"enrolment_id\": \"{{enrE3}}\",\n    \"end_date\": \"{{enrStart}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&b.operation===\"WITHDRAW_ENROLMENT\"&&typeof b.id===\"string\",\"Cancel future enrE3\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Cancel future enrE4",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/enrolment_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"WITHDRAW_ENROLMENT\",\n  \"payload\": {\n    \"enrolment_id\": \"{{enrE4}}\",\n    \"end_date\": \"{{enrEnd}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&b.operation===\"WITHDRAW_ENROLMENT\"&&typeof b.id===\"string\",\"Cancel future enrE4\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Cancel future enrE5",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/enrolment_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"WITHDRAW_ENROLMENT\",\n  \"payload\": {\n    \"enrolment_id\": \"{{enrE5}}\",\n    \"end_date\": \"{{enrMid}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&b.operation===\"WITHDRAW_ENROLMENT\"&&typeof b.id===\"string\",\"Cancel future enrE5\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "End second teacher assignment",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/teacher_assignment_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"REMOVE_TEACHER_ASSIGNMENT\",\n  \"payload\": {\n    \"assignment_id\": \"{{enrTA2}}\",\n    \"effective_to\": \"{{enrStart}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&b.operation===\"REMOVE_TEACHER_ASSIGNMENT\"&&typeof b.id===\"string\",\"End second teacher assignment\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Archive second class",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/class_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"ARCHIVE_CLASS\",\n  \"payload\": {\n    \"class_id\": \"{{enrC2}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&b.operation===\"ARCHIVE_CLASS\"&&typeof b.id===\"string\",\"Archive second class\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Archive second student",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/student_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"ARCHIVE_STUDENT\",\n  \"payload\": {\n    \"student_id\": \"{{enrS2}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&b.operation===\"ARCHIVE_STUDENT\"&&typeof b.id===\"string\",\"Archive second student\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Archive teacher",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/teacher_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"ARCHIVE_TEACHER\",\n  \"payload\": {\n    \"teacher_id\": \"{{enrT}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&b.operation===\"ARCHIVE_TEACHER\"&&typeof b.id===\"string\",\"Archive teacher\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Cancel B enrolment",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenB}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/enrolment_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerBInstituteId}}\",\n  \"operation\": \"WITHDRAW_ENROLMENT\",\n  \"payload\": {\n    \"enrolment_id\": \"{{enrEB}}\",\n    \"end_date\": \"{{enrStart}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&b.operation===\"WITHDRAW_ENROLMENT\"&&typeof b.id===\"string\",\"Cancel B enrolment\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Archive B student",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenB}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/student_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerBInstituteId}}\",\n  \"operation\": \"ARCHIVE_STUDENT\",\n  \"payload\": {\n    \"student_id\": \"{{enrSB}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&b.operation===\"ARCHIVE_STUDENT\"&&typeof b.id===\"string\",\"Archive B student\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Archive B class",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenB}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/class_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerBInstituteId}}\",\n  \"operation\": \"ARCHIVE_CLASS\",\n  \"payload\": {\n    \"class_id\": \"{{enrCB}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&b.operation===\"ARCHIVE_CLASS\"&&typeof b.id===\"string\",\"Archive B class\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Cancelled enrolments retain zero-day history",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{cls02TokenA}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/enrolments?id=eq.{{enrE4}}&select=id,start_date,end_date,status"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"cls02Ready\")!==\"YES\"){pm.execution.skipRequest();throw new Error(\"Run full preflight first\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function requireOk(ok,message){pm.test(message,()=>pm.expect(ok).to.equal(true));if(!ok){pm.variables.set(\"cls02Ready\",\"NO\");pm.execution.setNextRequest(null);throw new Error(message);}}",
+              "const b=pm.response.json();",
+              "requireOk(pm.response.code===200&&Array.isArray(b)&&(b.length===1&&b[0].start_date===b[0].end_date&&b[0].status==='WITHDRAWN'),\"Cancelled enrolments retain zero-day history\");"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
