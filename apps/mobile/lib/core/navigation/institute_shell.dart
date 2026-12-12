@@ -220,7 +220,7 @@ class _InstituteShellState extends State<InstituteShell> {
                 onTap: () => setState(() => _showTeachers = true)),
             if (institute.hasPermission('PAYMENT_RECORD')&&_monthlyFeeSource!=null)
               MonthlyFeePolicySection(key:ValueKey('institute-policy-${institute.id}'),
-                source:_monthlyFeeSource!,instituteId:institute.id,
+                source:_monthlyFeeSource,instituteId:institute.id,
                 timezone:institute.timezone,isOwner:institute.isOwner),
             if (institute.hasPermission('PAYMENT_RECORD')) _planned('Payment collection (pending backend)', Icons.payments_outlined),
             if (institute.hasPermission('ATTENDANCE_RECORD')) _planned('Attendance', Icons.fact_check_outlined),
