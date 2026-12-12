@@ -115,7 +115,10 @@ class _StudentScreenState extends State<StudentScreen> {
         Text(student.name,style:Theme.of(context).textTheme.titleLarge),
         for(final item in {'Code':student.code,'Phone':student.phone,'Email':student.email,
           'Primary guardian':student.primaryGuardian??'Not configured',
-          'Active guardians':'${student.guardianCount}','Status':student.active?'Active':'Archived'}.entries)
+          'Active guardians':'${student.guardianCount}',
+          'Current classes':'${student.currentClassCount}',
+          'Upcoming classes':'${student.upcomingClassCount}',
+          'Status':student.active?'Active':'Archived'}.entries)
           ListTile(title:Text(item.key),subtitle:Text(item.value.isEmpty?'Not provided':item.value)),
         if(student.duplicate) const Text('Possible duplicate name or contact — review other records.'),
         if(student.purposes==null)
@@ -165,6 +168,7 @@ class _StudentScreenState extends State<StudentScreen> {
                 title:Text(student.name),
                 subtitle:Text('${student.code} · ${student.active?'Active':'Archived'}'
                   '\nGuardians: ${student.guardianCount}'
+                  '\nClasses: ${student.currentClassCount} current · ${student.upcomingClassCount} upcoming'
                   '${student.duplicate?' · Possible duplicate':''}'),
                 trailing:const Icon(Icons.chevron_right),
                 onTap:()=>setState(()=>_selected=student))),

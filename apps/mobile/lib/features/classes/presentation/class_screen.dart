@@ -1,3 +1,5 @@
+import '../../enrolments/data/class_roster_repository.dart';
+import '../../enrolments/presentation/class_roster_section.dart';
 import '../../teachers/data/teacher_repository.dart';
 import '../../teachers/data/teacher_assignment_repository.dart';
 import '../../teachers/presentation/teacher_assignment_section.dart';
@@ -12,8 +14,10 @@ import '../data/class_repository.dart';
 
 class ClassScreen extends StatefulWidget {
   const ClassScreen({super.key, required this.source, required this.instituteId,
-    required this.canManage, this.feeSource, this.timetableSource, this.sessionSource, this.teacherSource, this.assignmentSource, this.timezone = 'Asia/Colombo'});
+    required this.canManage, this.feeSource, this.timetableSource, this.sessionSource, this.teacherSource, this.assignmentSource, this.rosterSource,
+    this.timezone = 'Asia/Colombo'});
   final ClassSource source;
+  final ClassRosterSource? rosterSource;
   final TeacherSource? teacherSource;
   final ClassAssignmentSource? assignmentSource;
   final String instituteId;
@@ -135,6 +139,10 @@ class _ClassScreenState extends State<ClassScreen> {
                 child: const Text('Archive class')),
             ],
             const Divider(),
+            if(widget.rosterSource!=null)
+              ClassRosterSection(key:ValueKey('roster-${record.id}'),
+                source:widget.rosterSource!,instituteId:widget.instituteId,
+                classId:record.id,timezone:widget.timezone),
             if (widget.canManage && widget.teacherSource != null && widget.assignmentSource != null)
               TeacherAssignmentSection.forClass(key: ValueKey('teachers-${record.id}'),
                 source: widget.assignmentSource!, teachers: widget.teacherSource!,

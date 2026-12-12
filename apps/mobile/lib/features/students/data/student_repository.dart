@@ -2,10 +2,12 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 class Student {
   const Student(this.id,this.code,this.name,this.phone,this.email,this.active,
-    this.guardianCount,this.primaryGuardian,this.purposes,this.duplicate);
+    this.guardianCount,this.primaryGuardian,this.purposes,this.duplicate,
+    [this.currentClassCount=0,this.upcomingClassCount=0]);
   final String id,code,name,phone,email;
   final bool active,duplicate;
   final int guardianCount;
+  final int currentClassCount,upcomingClassCount;
   final String? primaryGuardian;
   // Null = recipient summary unavailable, not "no recipients".
   final List<String>? purposes;
@@ -16,7 +18,9 @@ class Student {
       (r['active_guardian_count'] as num?)?.toInt() ?? 0,
       g is Map ? (g['full_name'] as String? ?? g['name'] as String?) : null,
       (r['configured_purposes'] as List?)?.map((v)=>v.toString()).toList(),
-      (r['duplicate_warning'] as Map?)?['possible_duplicate']==true);
+      (r['duplicate_warning'] as Map?)?['possible_duplicate']==true,
+      (r['current_class_count'] as num?)?.toInt()??0,
+      (r['upcoming_class_count'] as num?)?.toInt()??0);
   }
 }
 class StudentPage {
