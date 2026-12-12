@@ -1,3 +1,5 @@
+import 'package:tuition_mobile_app/features/payments/data/monthly_fee_repository.dart';
+import 'package:tuition_mobile_app/features/payments/presentation/monthly_fee_policy_section.dart';
 import 'package:tuition_mobile_app/features/enrolments/data/class_roster_repository.dart';
 import 'package:tuition_mobile_app/features/enrolments/data/enrolment_repository.dart';
 import 'package:tuition_mobile_app/features/students/data/recipient_repository.dart';
@@ -53,6 +55,8 @@ class _InstituteShellState extends State<InstituteShell> {
       ? EnrolmentRepository((widget.classSource as ClassRepository).client) : null;
   late final ClassRosterSource? _rosterSource = widget.classSource is ClassRepository
       ? ClassRosterRepository((widget.classSource as ClassRepository).client) : null;
+  late final MonthlyFeeSource? _monthlyFeeSource = widget.classSource is ClassRepository
+      ? MonthlyFeeRepository((widget.classSource as ClassRepository).client) : null;
   bool _showTeachers = false;
   late final TeacherSource? _teacherSource = widget.classSource is ClassRepository
       ? TeacherRepository((widget.classSource as ClassRepository).client) : null;
@@ -153,14 +157,17 @@ class _InstituteShellState extends State<InstituteShell> {
         instituteId: institute.id, isOwner: institute.isOwner, guardianSource: _guardianSource,
         recipientSource: institute.hasPermission('RECIPIENT_MANAGE') ? _recipientSource : null,
         enrolmentSource: _enrolmentSource, classSource: widget.classSource,
-        timezone: institute.timezone);
+        timezone: institute.timezone,
+        monthlyFeeSource: institute.hasPermission('PAYMENT_RECORD')?_monthlyFeeSource:null);
     }
     if (_selected == InstituteDestination.classes && widget.classSource != null) {
       return ClassScreen(key: ValueKey(institute.id), source: widget.classSource!,
         instituteId: institute.id, canManage: institute.isOwner,
         timezone: institute.timezone, feeSource: _feeSource, timetableSource: _timetableSource, sessionSource: _sessionSource,
         teacherSource: _teacherSource, assignmentSource: _assignmentSource,
-        rosterSource: institute.hasPermission('ENROLMENT_MANAGE') ? _rosterSource : null);
+        rosterSource: institute.hasPermission('ENROLMENT_MANAGE') ? _rosterSource : null,
+        monthlyFeeSource: institute.hasPermission('PAYMENT_RECORD')?_monthlyFeeSource:null,
+        isOwner:institute.isOwner);
     }
     final theme = Theme.of(context);
     return Center(child: ConstrainedBox(
@@ -211,7 +218,11 @@ class _InstituteShellState extends State<InstituteShell> {
             if (institute.isOwner && _teacherSource != null)
               ListTile(leading: const Icon(Icons.people_outline), title: const Text('Teachers'),
                 onTap: () => setState(() => _showTeachers = true)),
-            if (institute.hasPermission('PAYMENT_RECORD')) _planned('Payments', Icons.payments_outlined),
+            if (institute.hasPermission('PAYMENT_RECORD')&&_monthlyFeeSource!=null)
+              MonthlyFeePolicySection(key:ValueKey('institute-policy-${institute.id}'),
+                source:_monthlyFeeSource!,instituteId:institute.id,
+                timezone:institute.timezone,isOwner:institute.isOwner),
+            if (institute.hasPermission('PAYMENT_RECORD')) _planned('Payment collection (pending backend)', Icons.payments_outlined),
             if (institute.hasPermission('ATTENDANCE_RECORD')) _planned('Attendance', Icons.fact_check_outlined),
             if (institute.hasPermission('REPORT_VIEW') || institute.hasPermission('REPORT_EXPORT'))
               _planned('Reports', Icons.bar_chart),

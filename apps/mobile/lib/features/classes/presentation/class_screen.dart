@@ -1,3 +1,5 @@
+import '../../payments/data/monthly_fee_repository.dart';
+import '../../payments/presentation/monthly_fee_policy_section.dart';
 import '../../enrolments/data/class_roster_repository.dart';
 import '../../enrolments/presentation/class_roster_section.dart';
 import '../../teachers/data/teacher_repository.dart';
@@ -14,9 +16,11 @@ import '../data/class_repository.dart';
 
 class ClassScreen extends StatefulWidget {
   const ClassScreen({super.key, required this.source, required this.instituteId,
-    required this.canManage, this.feeSource, this.timetableSource, this.sessionSource, this.teacherSource, this.assignmentSource, this.rosterSource,
+    required this.canManage, this.feeSource, this.timetableSource, this.sessionSource, this.teacherSource, this.assignmentSource, this.rosterSource, this.monthlyFeeSource, this.isOwner = false,
     this.timezone = 'Asia/Colombo'});
   final ClassSource source;
+  final MonthlyFeeSource? monthlyFeeSource;
+  final bool isOwner;
   final ClassRosterSource? rosterSource;
   final TeacherSource? teacherSource;
   final ClassAssignmentSource? assignmentSource;
@@ -148,6 +152,11 @@ class _ClassScreenState extends State<ClassScreen> {
                 source: widget.assignmentSource!, teachers: widget.teacherSource!,
                 instituteId: widget.instituteId, classId: record.id, timezone: widget.timezone,
                 canManage: !record.archived && !_busy),
+            if(widget.monthlyFeeSource!=null)
+              MonthlyFeePolicySection(key:ValueKey('policy-${record.id}'),
+                source:widget.monthlyFeeSource!,instituteId:widget.instituteId,
+                classId:record.id,timezone:widget.timezone,
+                isOwner:widget.isOwner&&!record.archived),
             if (widget.feeSource != null)
               FeeScreen(key: ValueKey('fees-${record.id}'), source: widget.feeSource!,
                 instituteId: widget.instituteId, classId: record.id,

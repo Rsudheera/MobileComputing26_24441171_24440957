@@ -1,3 +1,5 @@
+import '../../payments/data/monthly_fee_repository.dart';
+import '../../payments/presentation/monthly_fee_preview_section.dart';
 import '../../classes/data/class_repository.dart';
 import '../../enrolments/data/enrolment_repository.dart';
 import '../../enrolments/presentation/student_enrolment_section.dart';
@@ -10,7 +12,8 @@ import '../data/student_repository.dart';
 
 class StudentScreen extends StatefulWidget {
   const StudentScreen({super.key,required this.source,required this.instituteId,required this.isOwner,this.guardianSource,this.recipientSource,this.enrolmentSource,this.classSource,
-    this.timezone='Asia/Colombo'});
+    this.timezone='Asia/Colombo',this.monthlyFeeSource});
+  final MonthlyFeeSource? monthlyFeeSource;
   final EnrolmentSource? enrolmentSource;
   final ClassSource? classSource;
   final String timezone;
@@ -127,6 +130,10 @@ class _StudentScreenState extends State<StudentScreen> {
         if(student.active) FilledButton(onPressed:_busy?null:()=>_form(student),child:const Text('Edit student')),
         if(student.active&&widget.isOwner)
           OutlinedButton(onPressed:_busy?null:()=>_archive(student),child:const Text('Archive student')),
+        if(widget.monthlyFeeSource!=null&&widget.classSource!=null)
+          MonthlyFeePreviewSection(key:ValueKey('preview-${student.id}'),
+            source:widget.monthlyFeeSource!,classes:widget.classSource!,
+            instituteId:widget.instituteId,studentId:student.id,timezone:widget.timezone),
         if(widget.enrolmentSource!=null&&widget.classSource!=null)
           StudentEnrolmentSection(key:ValueKey('enrolments-${student.id}'),
             source:widget.enrolmentSource!,classes:widget.classSource!,
