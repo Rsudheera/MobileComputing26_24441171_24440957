@@ -1,8 +1,11 @@
+import '../data/guardian_repository.dart';
+import 'guardian_section.dart';
 import 'package:flutter/material.dart';
 import '../data/student_repository.dart';
 
 class StudentScreen extends StatefulWidget {
-  const StudentScreen({super.key,required this.source,required this.instituteId,required this.isOwner});
+  const StudentScreen({super.key,required this.source,required this.instituteId,required this.isOwner,this.guardianSource});
+  final GuardianSource? guardianSource;
   final StudentSource source;
   final String instituteId;
   final bool isOwner;
@@ -111,7 +114,12 @@ class _StudentScreenState extends State<StudentScreen> {
         if(student.active) FilledButton(onPressed:_busy?null:()=>_form(student),child:const Text('Edit student')),
         if(student.active&&widget.isOwner)
           OutlinedButton(onPressed:_busy?null:()=>_archive(student),child:const Text('Archive student')),
-        const Text('Guardian links and recipient configuration are managed in the next MOB-11 integration slice.'),
+        if(widget.guardianSource!=null)
+          GuardianSection(key:ValueKey('guardians-${student.id}'),source:widget.guardianSource!,
+            instituteId:widget.instituteId,studentId:student.id,
+            canManage:student.active&&!_busy,isOwner:widget.isOwner,
+            onChanged:()=>_reload()),
+        const Text('Notification recipient configuration is part of MOB-11.3.'),
       ] else ...[
         FilledButton.icon(onPressed:_busy?null:()=>_form(),icon:const Icon(Icons.add),
           label:const Text('Register student')),
