@@ -64,6 +64,8 @@ jobs:
           psql_ci -1 < supabase/migrations/20261212034746_per_03_student_management.sql
           # Execute the tracked guardian and recipient migration exactly once.
           psql_ci -1 < supabase/migrations/20261212072635_per_03_guardian_recipients.sql
+          # PER-03.7 candidate; deployment pending.
+          psql_ci -1 < supabase/drafts/per-03-people-integration.sql
       - name: Run rollback-only class operation assertions
         shell: bash
         env:
@@ -120,6 +122,13 @@ jobs:
         run: |
           set -euo pipefail
           docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci < supabase/tests/per-03-guardian-recipients.sql
+      - name: Run people integration regression
+        shell: bash
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci < supabase/tests/per-03-people-integration.sql
       - name: Verify rollback and least-privilege grants
         shell: bash
         env:
