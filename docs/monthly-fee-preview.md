@@ -6,7 +6,7 @@ Owner confirmed the default fee policy: strictly more than 50% of scheduled clas
 
 This is an amendment to the SRS v1.1 fee calculation baseline (SRS PAY-01; tracker PAY-02). The original SRS file has not been edited by this PR. No change to cancellation-related fee adjustments: committed obligations must not be automatically recalculated.
 
-## Configurable policy API (not yet deployed)
+## Configurable policy API (deployed to development)
 
 Policy precedence: latest applicable class CUSTOM version; otherwise latest applicable institute CUSTOM version; otherwise system default (enabled=true, threshold=50, reduced rate=60). A class INHERIT version removes an override from its effective month onwards. Earlier versions remain available. The full rate is 100% and zero eligible days always gives zero. When reduced fees are disabled, any positive coverage pays 100%. Both configurable percentages are whole numbers from 0 to 100 inclusive.
 
@@ -32,7 +32,7 @@ Response: source (SYSTEM_DEFAULT, INSTITUTE, CLASS), policy_id and effective_fro
 
 Add an owner-only Fee Policy section in institute settings and an optional override in class settings. Load the selected billing month's effective policy and show source/inheritance, existing future versions, effective month and a non-binding calculation example. Validate whole percentages 0–100; require confirmation before saving a new version and use the server result to show success. Disable the editor for staff; never rely on UI gating alone. Use existing user JWT, never service credentials. Refresh after saving; clear stale results on institute switch. Expose an explicit restore-inheritance action for class settings. Mobile/web UI is not implemented by this backend PR.
 
-## Candidate preview API (not yet deployed)
+## Candidate preview API (deployed to development)
 
 POST /rest/v1/rpc/monthly_fee_preview with authenticated user JWT and publishable key:
 ```json
@@ -58,3 +58,7 @@ Response includes the resolved policy object (including source/version and perce
 SQL regression covers threshold (including odd counts, exactly half and zero), invalid counts, distinct dates, cancelled dates, withdrawal cutoff, leap day, numeric rounding, effective fee selection, no schedule, repeat preview, foreign IDs/tenant, delegated staff and revoked permissions. Additional assertions cover institute defaults, class overrides, inheritance reset, version history, invalid configuration, backdated and duplicate changes, owner-only mutation, audit history, direct write denial and cross-tenant policy access. CI runs on isolated PostgreSQL; hosted JWT/Postman and concurrency tests not run yet. Review the candidate migration and CI before deploying to development, then reconcile actual migration version. Do not apply to production.
 
 Next: PAY-02.2 immutable fee obligation schema with tenant-safe references and uniqueness per student/class/month; PAY-02.3 binding generation after confirmed billing calendar/version policy and snapshot evidence (including the selected policy version and actual configured values); PAY-02.4 balance projections; hosted tests and handoff. No obligations, payments, receipts, cards, attendance or notifications are created in PAY-02.1.
+
+## Development deployment — 2026-12-12
+
+PR #38 merged at 6d64dc9c; post-merge SQL 48962836968 and repository checks 48962836914 passed. Applied exact tested blob 6c6e17432d58648fd2a66f35da1f47433ad37b48 as 20261212102720_pay_02_monthly_fee_preview. This branch reconciles the candidate filename without changing SQL. Verified zero policy rows, unchanged 11 enrolments and 242 audits, RLS enabled, no authenticated insert or anonymous configuration execute, default 60%, custom 75% and disabled 100% helper results. Hosted JWT/Postman acceptance still pending. Security advisor reports authenticated GraphQL schema discoverability for 17 tables including policy history (owner RLS), existing private table no-policy info and leaked-password protection warning. No production change.
