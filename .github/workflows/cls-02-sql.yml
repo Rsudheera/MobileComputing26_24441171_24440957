@@ -70,6 +70,8 @@ jobs:
           psql_ci -1 < supabase/migrations/20261212084639_enr_02_enrolment_management.sql
           # Execute the tracked roster integration migration exactly once.
           psql_ci -1 < supabase/migrations/20261212092246_enr_02_roster_integration.sql
+          # PAY-02.1 candidate monthly fee preview.
+          psql_ci -1 < supabase/migrations/20261212100000_pay_02_monthly_fee_preview.sql
       - name: Run rollback-only class operation assertions
         shell: bash
         env:
@@ -147,6 +149,13 @@ jobs:
         run: |
           set -euo pipefail
           docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci < supabase/tests/enr-02-roster-integration.sql
+      - name: Run monthly fee preview regression
+        shell: bash
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci < supabase/tests/pay-02-monthly-fee-preview.sql
       - name: Verify rollback and least-privilege grants
         shell: bash
         env:
