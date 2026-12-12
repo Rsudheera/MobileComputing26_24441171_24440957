@@ -1,3 +1,4 @@
+import 'package:tuition_mobile_app/features/students/data/guardian_repository.dart';
 import 'package:tuition_mobile_app/features/students/data/student_repository.dart';
 import 'package:tuition_mobile_app/features/students/presentation/student_screen.dart';
 import 'package:tuition_mobile_app/features/teachers/data/teacher_assignment_repository.dart';
@@ -41,6 +42,8 @@ class _InstituteShellState extends State<InstituteShell> {
       ? TeacherAssignmentRepository((widget.classSource as ClassRepository).client) : null;
   late final StudentSource? _studentSource = widget.classSource is ClassRepository
       ? StudentRepository((widget.classSource as ClassRepository).client) : null;
+  late final GuardianSource? _guardianSource = widget.classSource is ClassRepository
+      ? GuardianRepository((widget.classSource as ClassRepository).client) : null;
   bool _showTeachers = false;
   late final TeacherSource? _teacherSource = widget.classSource is ClassRepository
       ? TeacherRepository((widget.classSource as ClassRepository).client) : null;
@@ -138,7 +141,7 @@ class _InstituteShellState extends State<InstituteShell> {
     if (_selected == InstituteDestination.students && _studentSource != null &&
         institute.hasPermission('ENROLMENT_MANAGE')) {
       return StudentScreen(key: ValueKey('students-${institute.id}'), source: _studentSource,
-        instituteId: institute.id, isOwner: institute.isOwner);
+        instituteId: institute.id, isOwner: institute.isOwner, guardianSource: _guardianSource);
     }
     if (_selected == InstituteDestination.classes && widget.classSource != null) {
       return ClassScreen(key: ValueKey(institute.id), source: widget.classSource!,
