@@ -1,0 +1,9 @@
+# MOB-13.1 — Fee policy and non-binding student preview
+
+Based on deployed PAY-02.1 public RPCs `get_monthly_fee_policy`, `set_monthly_fee_policy`, `monthly_fee_preview`. No backend schema changes, obligations, payments, receipts or collection.
+
+The class detail screen shows the effective class fee policy (including institute inheritance), owner-only new CUSTOM policy versions and owner-only INHERIT reset. The More screen displays the institute default policy and owner-only editor. Reads require PAYMENT_RECORD; writes are restricted to owner by both UI and backend. Effective month is YYYY-MM-01 and is current/future; backend strictly requires versions appended chronologically, and enforces whole 0–100 percentages. The configured 50% threshold and 60% reduced rate are defaults, not hard-coded constants.
+
+Student detail displays an optional monthly fee preview only for ENROLMENT_MANAGE users also holding PAYMENT_RECORD. It allows selecting an institute class and month. The backend checks class/student identity, enrolled scheduled dates, policy version and effective fee. UI does not treat a NO_SCHEDULE/null amount as free tuition. The preview is non-binding and can change before a committed obligation. The UI warns that complete monthly sessions must be generated and verified. No payment is recorded or accepted, no message sent.
+
+Remaining BE dependency: PAY-02.2 immutable fee obligations is candidate/not deployed; PAY-02.3 binding generation and PAY-02.4 balance projections not available. No payment settlement, receipts, refund/adjustment or idempotent recording API. PAYMENT_RECORD-only staff currently cannot browse student_directory (ENROLMENT_MANAGE gated); an authorized payment-specific student lookup will be needed for their preview/collection workflows. Confirm fee version selection, late-join due date and complete calendar before binding. Do not calculate client-side balances.
