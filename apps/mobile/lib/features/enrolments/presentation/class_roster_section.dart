@@ -38,6 +38,7 @@ class _ClassRosterSectionState extends State<ClassRosterSection>{
     _rows.clear();
     _nextCode=null;
     _hasMore=false;
+    _loadingMore=false;
     _message='';
     _future=widget.source.load(widget.instituteId,widget.classId,
       asOf:_asOf,search:_appliedSearch).then((page){
