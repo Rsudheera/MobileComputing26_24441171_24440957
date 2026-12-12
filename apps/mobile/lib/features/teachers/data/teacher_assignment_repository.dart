@@ -1,12 +1,13 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class TeacherAssignment {
-  const TeacherAssignment(this.id, this.classId, this.from, this.to);
+  const TeacherAssignment(this.id, this.classId, this.from, this.to, {this.teacherId = ''});
+  final String teacherId;
   final String id, classId, from;
   final String? to;
   factory TeacherAssignment.fromJson(Map<String, dynamic> row) => TeacherAssignment(
     row['id'] as String, row['class_id'] as String,
-    row['effective_from'] as String, row['effective_to'] as String?);
+    row['effective_from'] as String, row['effective_to'] as String?, teacherId: row['teacher_id'] as String);
 
   String status(String today) {
     if (to == from) return 'Cancelled / zero-day';
@@ -27,7 +28,11 @@ abstract class TeacherAssignmentSource {
   Future<void> end(String instituteId, String assignmentId, String to);
 }
 
-class TeacherAssignmentRepository implements TeacherAssignmentSource {
+abstract class ClassAssignmentSource implements TeacherAssignmentSource {
+  Future<List<TeacherAssignment>> loadForClass(String instituteId, String classId);
+}
+
+class TeacherAssignmentRepository implements ClassAssignmentSource {
   TeacherAssignmentRepository(this.client);
   final SupabaseClient client;
   String _user() => client.auth.currentUser?.id ?? (throw StateError('Not signed in'));
@@ -38,15 +43,22 @@ class TeacherAssignmentRepository implements TeacherAssignmentSource {
   }
 
   @override
-  Future<List<TeacherAssignment>> load(String instituteId, String teacherId) async {
+  Future<List<TeacherAssignment>> load(String instituteId, String teacherId) =>
+    _load(instituteId, 'teacher_id', teacherId);
+
+  @override
+  Future<List<TeacherAssignment>> loadForClass(String instituteId, String classId) =>
+    _load(instituteId, 'class_id', classId);
+
+  Future<List<TeacherAssignment>> _load(String instituteId, String column, String id) async {
     final user = _user();
     final result = <TeacherAssignment>[];
     String? cursor;
     while (true) {
       _verify(user);
       var query = client.from('class_teacher_assignments')
-        .select('id,class_id,effective_from,effective_to')
-        .eq('institute_id', instituteId).eq('teacher_id', teacherId);
+        .select('id,class_id,teacher_id,effective_from,effective_to')
+        .eq('institute_id', instituteId).eq(column, id);
       if (cursor != null) {
         query = query.gt('id', cursor);
       }

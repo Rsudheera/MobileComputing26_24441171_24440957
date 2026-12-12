@@ -1,3 +1,6 @@
+import '../../teachers/data/teacher_repository.dart';
+import '../../teachers/data/teacher_assignment_repository.dart';
+import '../../teachers/presentation/teacher_assignment_section.dart';
 import '../data/session_repository.dart';
 import 'session_screen.dart';
 import '../data/timetable_repository.dart';
@@ -9,8 +12,10 @@ import '../data/class_repository.dart';
 
 class ClassScreen extends StatefulWidget {
   const ClassScreen({super.key, required this.source, required this.instituteId,
-    required this.canManage, this.feeSource, this.timetableSource, this.sessionSource, this.timezone = 'Asia/Colombo'});
+    required this.canManage, this.feeSource, this.timetableSource, this.sessionSource, this.teacherSource, this.assignmentSource, this.timezone = 'Asia/Colombo'});
   final ClassSource source;
+  final TeacherSource? teacherSource;
+  final ClassAssignmentSource? assignmentSource;
   final String instituteId;
   final bool canManage;
   final FeeSource? feeSource;
@@ -48,7 +53,7 @@ class _ClassScreenState extends State<ClassScreen> {
     if (!widget.canManage || _busy) { return; }
     final confirmed = await showDialog<bool>(context: context, builder: (context) =>
       AlertDialog(title: const Text('Archive class?'),
-        content: Text('Archive ${record.details.name}? History is retained. Scheduled sessions must be resolved first.'),
+        content: Text('Archive ${record.details.name}? History is retained. Scheduled sessions and current or future teacher assignments must be resolved first.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
           TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Archive')),
@@ -130,16 +135,21 @@ class _ClassScreenState extends State<ClassScreen> {
                 child: const Text('Archive class')),
             ],
             const Divider(),
+            if (widget.canManage && widget.teacherSource != null && widget.assignmentSource != null)
+              TeacherAssignmentSection.forClass(key: ValueKey('teachers-${record.id}'),
+                source: widget.assignmentSource!, teachers: widget.teacherSource!,
+                instituteId: widget.instituteId, classId: record.id, timezone: widget.timezone,
+                canManage: !record.archived && !_busy),
             if (widget.feeSource != null)
-              FeeScreen(key: ValueKey(record.id), source: widget.feeSource!,
+              FeeScreen(key: ValueKey('fees-${record.id}'), source: widget.feeSource!,
                 instituteId: widget.instituteId, classId: record.id,
                 timezone: widget.timezone, canManage: widget.canManage && !record.archived && !_busy),
             if (widget.timetableSource != null)
-              TimetableScreen(key: ValueKey(record.id), source: widget.timetableSource!,
+              TimetableScreen(key: ValueKey('timetable-${record.id}'), source: widget.timetableSource!,
                 instituteId: widget.instituteId, classId: record.id,
                 timezone: widget.timezone, canManage: widget.canManage && !record.archived && !_busy),
             if (widget.sessionSource != null)
-              SessionScreen(key: ValueKey(record.id), source: widget.sessionSource!,
+              SessionScreen(key: ValueKey('sessions-${record.id}'), source: widget.sessionSource!,
                 instituteId: widget.instituteId, classId: record.id, timezone: widget.timezone,
                 isOwner: widget.canManage, canManage: widget.canManage && !record.archived && !_busy),
           ]);
@@ -210,7 +220,7 @@ class _ClassFormState extends State<ClassForm> {
               }
               return null;
             })),
-        const Text('Fees, timetable and teachers are configured in subsequent modules.'),
+        const Text('Configure fees, timetable and teachers from class details after saving.'),
       ])))),
     actions: [
       TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
