@@ -1,9 +1,15 @@
 import 'package:flutter/material.dart';
 import '../data/teacher_repository.dart';
+import '../data/teacher_assignment_repository.dart';
+import '../../classes/data/class_repository.dart';
+import 'teacher_assignment_section.dart';
 
 class TeacherScreen extends StatefulWidget {
   const TeacherScreen({super.key, required this.source, required this.instituteId,
-    required this.onBack});
+    required this.onBack, this.assignmentSource, this.classSource, this.timezone = 'Asia/Colombo'});
+  final TeacherAssignmentSource? assignmentSource;
+  final ClassSource? classSource;
+  final String timezone;
   final TeacherSource source;
   final String instituteId;
   final VoidCallback onBack;
@@ -95,6 +101,11 @@ class _TeacherScreenState extends State<TeacherScreen> {
               await _mutate(() => widget.source.archive(widget.instituteId, selected.id));
             }, child: const Text('Archive teacher')),
           ],
+          if (widget.assignmentSource != null && widget.classSource != null)
+            TeacherAssignmentSection(key: ValueKey('assignments-${selected.id}'),
+              source: widget.assignmentSource!, classes: widget.classSource!,
+              instituteId: widget.instituteId, teacherId: selected.id,
+              timezone: widget.timezone, canManage: selected.active && !_busy),
         ] else ...[
           FilledButton.icon(onPressed: _busy ? null : () => setState(() { _selected = null; _editing = true; }),
             icon: const Icon(Icons.add), label: const Text('Add teacher')),
