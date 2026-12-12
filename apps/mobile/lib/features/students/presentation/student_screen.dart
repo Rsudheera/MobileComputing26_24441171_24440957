@@ -126,8 +126,10 @@ class _StudentScreenState extends State<StudentScreen> {
         ]),
         FutureBuilder<StudentPage>(future:_future,builder:(context,snapshot){
           if(snapshot.connectionState!=ConnectionState.done) return const Center(child:CircularProgressIndicator());
-          if(snapshot.hasError)return Column(children:[const Text('Unable to load students.'),
-            TextButton(onPressed:_reload,child:const Text('Retry'))]);
+          if(snapshot.hasError) {
+            return Column(children:[const Text('Unable to load students.'),
+              TextButton(onPressed:_reload,child:const Text('Retry'))]);
+          }
           return Column(children:[
             if(_items.isEmpty)const Text('No students found.'),
             for(final student in _items)

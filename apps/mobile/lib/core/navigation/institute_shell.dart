@@ -137,7 +137,7 @@ class _InstituteShellState extends State<InstituteShell> {
     }
     if (_selected == InstituteDestination.students && _studentSource != null &&
         institute.hasPermission('ENROLMENT_MANAGE')) {
-      return StudentScreen(key: ValueKey('students-${institute.id}'), source: _studentSource!,
+      return StudentScreen(key: ValueKey('students-${institute.id}'), source: _studentSource,
         instituteId: institute.id, isOwner: institute.isOwner);
     }
     if (_selected == InstituteDestination.classes && widget.classSource != null) {
