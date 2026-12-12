@@ -66,8 +66,8 @@ jobs:
           psql_ci -1 < supabase/migrations/20261212072635_per_03_guardian_recipients.sql
           # Execute the tracked people integration migration exactly once.
           psql_ci -1 < supabase/migrations/20261212082230_per_03_people_integration.sql
-          # ENR-02.1 candidate; deployment pending.
-          psql_ci -1 < supabase/drafts/enr-02-enrolment-management.sql
+          # Execute the tracked enrolment migration exactly once.
+          psql_ci -1 < supabase/migrations/20261212084639_enr_02_enrolment_management.sql
       - name: Run rollback-only class operation assertions
         shell: bash
         env:
