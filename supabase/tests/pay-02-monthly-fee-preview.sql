@@ -107,9 +107,9 @@ begin
  begin perform public.set_monthly_fee_policy(ia,pc,(next_m+interval '1 month')::date::text,'CUSTOM',true,50,90); raise exception 'Staff changed policy'; exception when insufficient_privilege then null; end;
 end $$;
 reset role;
-do $ begin
+do $$ begin
  if (select count(*) from public.audit_events where institute_id=current_setting('pay.ia')::uuid and action='SET_MONTHLY_FEE_POLICY')<>4 then raise exception 'Policy audit history missing'; end if;
-end $;
+end $$;
 delete from public.membership_permissions where membership_id=current_setting('pay.ms')::uuid and permission_code='PAYMENT_RECORD';
 set local role authenticated;
 do $$ begin
