@@ -1,3 +1,5 @@
+import 'package:tuition_mobile_app/features/students/data/student_repository.dart';
+import 'package:tuition_mobile_app/features/students/presentation/student_screen.dart';
 import 'package:tuition_mobile_app/features/teachers/data/teacher_assignment_repository.dart';
 import 'package:tuition_mobile_app/features/teachers/data/teacher_repository.dart';
 import 'package:tuition_mobile_app/features/teachers/presentation/teacher_screen.dart';
@@ -37,6 +39,8 @@ class _InstituteShellState extends State<InstituteShell> {
       ? SessionRepository((widget.classSource as ClassRepository).client) : null;
   late final ClassAssignmentSource? _assignmentSource = widget.classSource is ClassRepository
       ? TeacherAssignmentRepository((widget.classSource as ClassRepository).client) : null;
+  late final StudentSource? _studentSource = widget.classSource is ClassRepository
+      ? StudentRepository((widget.classSource as ClassRepository).client) : null;
   bool _showTeachers = false;
   late final TeacherSource? _teacherSource = widget.classSource is ClassRepository
       ? TeacherRepository((widget.classSource as ClassRepository).client) : null;
@@ -131,6 +135,11 @@ class _InstituteShellState extends State<InstituteShell> {
         instituteId: institute.id, assignmentSource: _assignmentSource,
         classSource: widget.classSource, timezone: institute.timezone, onBack: () => setState(() => _showTeachers = false));
     }
+    if (_selected == InstituteDestination.students && _studentSource != null &&
+        institute.hasPermission('ENROLMENT_MANAGE')) {
+      return StudentScreen(key: ValueKey('students-${institute.id}'), source: _studentSource!,
+        instituteId: institute.id, isOwner: institute.isOwner);
+    }
     if (_selected == InstituteDestination.classes && widget.classSource != null) {
       return ClassScreen(key: ValueKey(institute.id), source: widget.classSource!,
         instituteId: institute.id, canManage: institute.isOwner,
@@ -162,7 +171,8 @@ class _InstituteShellState extends State<InstituteShell> {
                 Card(child: ListTile(
                   leading: Icon(d.icon), title: Text(d.label),
                   subtitle: Text(d == InstituteDestination.classes && widget.classSource != null
-                      ? 'Manage class catalogue' : 'Module under development'),
+                      ? 'Manage class catalogue' : d == InstituteDestination.students && _studentSource != null
+                      ? 'Manage students and registration' : 'Module under development'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => _select(d),
                 )),
