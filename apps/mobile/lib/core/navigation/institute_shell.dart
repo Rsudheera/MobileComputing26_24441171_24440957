@@ -1,3 +1,4 @@
+import 'package:tuition_mobile_app/features/enrolments/data/class_roster_repository.dart';
 import 'package:tuition_mobile_app/features/enrolments/data/enrolment_repository.dart';
 import 'package:tuition_mobile_app/features/students/data/recipient_repository.dart';
 import 'package:tuition_mobile_app/features/students/data/guardian_repository.dart';
@@ -50,6 +51,8 @@ class _InstituteShellState extends State<InstituteShell> {
       ? RecipientRepository((widget.classSource as ClassRepository).client) : null;
   late final EnrolmentSource? _enrolmentSource = widget.classSource is ClassRepository
       ? EnrolmentRepository((widget.classSource as ClassRepository).client) : null;
+  late final ClassRosterSource? _rosterSource = widget.classSource is ClassRepository
+      ? ClassRosterRepository((widget.classSource as ClassRepository).client) : null;
   bool _showTeachers = false;
   late final TeacherSource? _teacherSource = widget.classSource is ClassRepository
       ? TeacherRepository((widget.classSource as ClassRepository).client) : null;
@@ -156,7 +159,8 @@ class _InstituteShellState extends State<InstituteShell> {
       return ClassScreen(key: ValueKey(institute.id), source: widget.classSource!,
         instituteId: institute.id, canManage: institute.isOwner,
         timezone: institute.timezone, feeSource: _feeSource, timetableSource: _timetableSource, sessionSource: _sessionSource,
-        teacherSource: _teacherSource, assignmentSource: _assignmentSource);
+        teacherSource: _teacherSource, assignmentSource: _assignmentSource,
+        rosterSource: institute.hasPermission('ENROLMENT_MANAGE') ? _rosterSource : null);
     }
     final theme = Theme.of(context);
     return Center(child: ConstrainedBox(
