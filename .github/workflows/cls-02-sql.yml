@@ -64,8 +64,8 @@ jobs:
           psql_ci -1 < supabase/migrations/20261212034746_per_03_student_management.sql
           # Execute the tracked guardian and recipient migration exactly once.
           psql_ci -1 < supabase/migrations/20261212072635_per_03_guardian_recipients.sql
-          # PER-03.7 candidate; deployment pending.
-          psql_ci -1 < supabase/drafts/per-03-people-integration.sql
+          # Execute the tracked people integration migration exactly once.
+          psql_ci -1 < supabase/migrations/20261212082230_per_03_people_integration.sql
       - name: Run rollback-only class operation assertions
         shell: bash
         env:
