@@ -346,6 +346,20 @@ def main():
                          "manual_audits": 2, "audit_mismatches": 0, "audits": 9},
               "Manual/QR reconciliation failed")
         print("PASS: register, attendance, audit and financial reconciliation", flush=True)
+        if os.environ.get("ATT_NOTIFICATION_ACCEPTANCE") == "YES":
+            evidence = json.loads(query("""
+              select jsonb_build_object(
+              'attendance_events',(select count(*) from app_private.notification_events where event_type in ('ATTENDANCE_PRESENT','ATTENDANCE_ABSENT')),
+              'payment_events',(select count(*) from app_private.notification_events where event_type='PAYMENT_CONFIRMED'),
+              'mismatches',(select count(*) from app_private.attendance_records a where
+                (select count(*) from app_private.notification_events e join app_private.notification_deliveries d on d.institute_id=e.institute_id and d.event_id=e.id
+                 where e.institute_id=a.institute_id and e.attendance_id=a.id and e.event_type='ATTENDANCE_'||a.status and e.source_actor_membership_id=a.recorded_by_membership_id and d.student_id=a.student_id
+                   and d.initial_status='SUPPRESSED' and d.initial_failure_code='PREFERENCE_DISABLED')<>1),
+              'attempts',(select count(*) from app_private.notification_dispatch_attempts));
+            """))
+            check(evidence == {"attendance_events": 3, "payment_events": 3, "mismatches": 0, "attempts": 0},
+                  "Automatic notification capture concurrency reconciliation failed")
+            print("PASS: notification capture committed exactly once per attendance and payment, no attempts", flush=True)
     finally:
         for process in PROCESSES:
             if process.poll() is None:

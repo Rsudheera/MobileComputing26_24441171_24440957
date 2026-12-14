@@ -16,3 +16,7 @@ Existing SQL regressions remain at original schema boundaries. After PAY hook an
 ## Hosted deployment verification — 2026-12-14
 
 PR #106 merged at e28ce0a66853f4d3700b0b44a3211134d0e95406; SQL regression 49356117439 and repository checks 49356117324 passed. Owner approved development deployment. Preflight 53 hosted/54 repository migrations with only the reviewed ATT-05.1 candidate pending. Applied unchanged SQL blob a5b6e8af56f829f7071da598202e34dc497867cf to tuition-class-management-dev; hosted version 20261214181040. Reconciliation renames unchanged migration and CI reference. All 54 migration versions match on the proposed branch. Pre/post counts unchanged: 2 attendance records, 0 absences/finalizations/corrections, 40 sessions, 7 payments/8 allocations, collected and allocated LKR 14400.00, 411 audits, zero notification events/deliveries/attempts and enabled simulation schedules. No historical backfill or actual SMS. Hosted functions and grants inspected after deployment. Functional hosted regression remains pending; use existing attendance and MSG read-only acceptance collections, and check their setup/write behavior before running. No new hosted synthetic business writes, frontend or tracker change. ATT-05.2/03 expanded acceptance remains outstanding.
+
+## ATT-05.2–05.5 consolidated follow-up
+
+See [attendance notification acceptance and handoff](attendance-notification-handoff.md) for extended tests, hosted read-only collection and frontend contract. No new migration; positive hosted write acceptance remains separately gated.
