@@ -364,7 +364,7 @@ jobs:
           PG_CONTAINER: ${{ job.services.postgres.id }}
         run: |
           set -euo pipefail
-          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci -1 < supabase/migrations/20261214111500_att_02_card_attendance_api.sql
+          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci -1 < supabase/migrations/20261214121706_att_02_card_attendance_api.sql
       - name: Run atomic attendance API regression
         shell: bash
         env:
@@ -379,6 +379,14 @@ jobs:
         run: |
           set -euo pipefail
           docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci < supabase/tests/ci/cls-02-postconditions.sql
+      - name: Run independent-session attendance concurrency regression
+        shell: bash
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          python3 -m py_compile supabase/tests/ci/att-02-concurrency.py
+          python3 supabase/tests/ci/att-02-concurrency.py
       - name: Run independent-session card validation concurrency regression
         shell: bash
         env:
