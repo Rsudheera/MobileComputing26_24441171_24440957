@@ -41,7 +41,7 @@ begin
  on t.institute_id=a.institute_id and t.student_id=a.student_id and t.id=a.transaction_id
  where a.institute_id=o.institute_id and a.student_id=o.student_id and a.obligation_id=o.id and a.amount=o.amount)
  then 'PAID' else 'UNPAID' end as payment_status,
- coalesce(sess.session_date=any(o.eligible_dates),false) as paid_snapshot_covers_date
+ coalesce(sess.session_date=any(o.eligible_dates),false) as coverage_snapshot_includes_date
  from roster r join public.students s on s.institute_id=target_institute_id and s.id=r.student_id
  left join public.fee_obligations o on o.institute_id=target_institute_id and o.class_id=target_class_id
  and o.student_id=r.student_id and o.period_start<=sess.session_date and o.period_end>sess.session_date
