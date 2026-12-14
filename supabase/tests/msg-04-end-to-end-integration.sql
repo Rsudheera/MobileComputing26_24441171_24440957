@@ -110,7 +110,7 @@ begin
 end $$;
 -- Validate the complete newly allocated payment before dispatching any intent.
 set constraints public.payment_header_total_check, public.payment_item_total_check immediate;
-do $
+do $$
 declare i uuid:=current_setting('attclose.ia')::uuid; ib uuid:=current_setting('attclose.ib')::uuid;
  p jsonb; q jsonb; k integer; drained boolean:=false; row_rec record; envelope jsonb; receipt jsonb; repeated jsonb; reported text; n bigint;
 begin
