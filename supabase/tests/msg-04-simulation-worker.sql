@@ -64,8 +64,8 @@ begin
  for k in 1..2 loop
   p:=app_private.run_notification_simulation_step(i,'ACCEPTED');
   did:=(p->>'delivery_id')::uuid;
-  if p->>'status'<>'SIMULATED' or p->>'outcome'<>'ACCEPTED' or did not in (current_setting('msgworker.present')::uuid,current_setting('msgworker.absent')::uuid)
-  or (p->>'attempt_number')::integer<>case when did=current_setting('msgworker.present')::uuid then 2 else 1 end then raise exception 'Due retry or expired reservation not processed'; end if;
+  if p->>'status' is distinct from 'SIMULATED' or p->>'outcome' is distinct from 'ACCEPTED' or did is null or did not in (current_setting('msgworker.present')::uuid,current_setting('msgworker.absent')::uuid)
+  or (p->>'attempt_number')::integer is distinct from (case when did=current_setting('msgworker.present')::uuid then 2 else 1 end) then raise exception 'Due retry or expired reservation not processed'; end if;
  end loop;
  p:=app_private.run_notification_simulation_step(i,'ACCEPTED');
  if p->>'status'<>'NO_WORK' then raise exception 'Accepted delivery processed twice'; end if;
