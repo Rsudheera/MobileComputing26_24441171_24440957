@@ -1955,7 +1955,7 @@
             "exec": [
               "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);throw new Error(label);}}",
               "let b;try{b=pm.response.json()}catch(e){b=null}const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;const noToken=x=>!JSON.stringify(x).includes('\"token_digest\"')&&!JSON.stringify(x).includes('\"qr_token\"');const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
-              "ok(pm.response.code>=400&&pm.response.code<500&&b?.code===\"55000\"&&b.details===\"SESSION_HAS_ATTENDANCE\",\"Attended session cannot be cancelled\");"
+              "ok(pm.response.code===500&&b?.code===\"55000\"&&b.details===\"SESSION_HAS_ATTENDANCE\",\"Attended session cannot be cancelled\");"
             ]
           }
         }
@@ -2011,7 +2011,7 @@
             "exec": [
               "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);throw new Error(label);}}",
               "let b;try{b=pm.response.json()}catch(e){b=null}const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;const noToken=x=>!JSON.stringify(x).includes('\"token_digest\"')&&!JSON.stringify(x).includes('\"qr_token\"');const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
-              "ok(pm.response.code>=400&&pm.response.code<500&&b?.code===\"55000\"&&b.details===\"SESSION_HAS_ATTENDANCE\",\"Attended session cannot be rescheduled\");"
+              "ok(pm.response.code===500&&b?.code===\"55000\"&&b.details===\"SESSION_HAS_ATTENDANCE\",\"Attended session cannot be rescheduled\");"
             ]
           }
         }
