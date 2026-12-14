@@ -1,6 +1,6 @@
 # PAY-04.5 — Hosted interrupted payment recovery acceptance
 
-Collection: [pay-04-payment-recovery.postman_collection.json](../supabase/tests/postman/pay-04-payment-recovery.postman_collection.json). 32 ordered requests, one iteration, development only. The PAY-04.4 migration is deployed as 20261214072226_pay_04_payment_recovery. Collection JSON and embedded JavaScript syntax checked; hosted HTTP execution pending.
+Collection: [pay-04-payment-recovery.postman_collection.json](../supabase/tests/postman/pay-04-payment-recovery.postman_collection.json). 32 ordered requests, one iteration, development only. The PAY-04.4 migration is deployed as 20261214072226_pay_04_payment_recovery. Collection JSON and embedded JavaScript syntax checked; hosted HTTP acceptance reported passed on 2026-12-14.
 
 ## Environment and safety
 
@@ -23,3 +23,7 @@ All payment requests are GETs or calls to read-only get_payment_details and reco
 ## Execution and remaining gates
 
 Run all 32 requests in order using Collection Runner, one iteration. Save the request/assertion results and any errors; do not export credentials, tokens or sensitive payloads. If a check fails, stop and inspect the response; there is no payment cleanup to perform. PAY-04.6 records the user-reported hosted result and independently verifies migration parity and unchanged ledger/audits. The actual concurrent SQL scenarios (including rollback and auth revocation while blocked) already passed CI through PAY-04.4. This collection tests hosted recovery and authorization, not simultaneous HTTP requests, network packet loss, device persistence or a new financial write. Those device/concurrent HTTP release gates remain separate; offline cash recording is disabled. No production deployment.
+
+## Acceptance record — 2026-12-14
+
+PR #62 merged at bb3c6ddefaa2b91a6c88b1bbd042edd73ef5e592; pre-merge SQL/repository CI 49235072383 / 49235072396 and post-merge 49235560049 / 49235560050 succeeded. The literal dummy bearer token triggered a Postman Vault import warning; PR #63 (head 595d6793e83957d2ed645ba7d29e278cfb0a2a81) replaces it with a deliberately malformed runtime token and preserves all 32 requests. PR #63 pre-merge SQL/repository CI 49236766484 / 49236766548 passed; merge pending at verification. Developer reported all Postman tests passed after receiving the corrected collection. Exact final executed assertion count and Runner export were not supplied, so acceptance is user-reported. Independent read-only inspection confirmed all 29 migration filenames match development Supabase, three headers, four allocations, LKR 6400 recorded and allocated, six obligations, 330 business audit events including three recording events, zero header allocation or recording audit discrepancies. No financial writes during verification. See [PAY-04.6 acceptance and handoff](payment-reliability-handoff.md). Merge #63 before closing PAY-04.
