@@ -131,8 +131,8 @@ begin
  return info||app_private.class_card_public_metadata(card,today,p_end)||jsonb_build_object('status','EXISTING','qr_token',null);
  end if;
  raw_token:=app_private.generate_class_card_token();
- insert into app_private.class_card_tokens(institute_id,obligation_id,token_digest,issued_by_membership_id)
- values(target_institute_id,target_obligation_id,app_private.class_card_token_digest(raw_token),actor) returning * into card;
+ insert into app_private.class_card_tokens(institute_id,obligation_id,token_digest,issued_by_membership_id,issued_at)
+ values(target_institute_id,target_obligation_id,app_private.class_card_token_digest(raw_token),actor,clock_timestamp()) returning * into card;
  insert into public.audit_events(institute_id,actor_membership_id,action,entity_type,entity_id,before_data,after_data)
  values(target_institute_id,actor,'ISSUE_CLASS_CARD','class_card_tokens',card.id,null,
  jsonb_build_object('card_id',card.id,'obligation_id',target_obligation_id,'version',card.version));
