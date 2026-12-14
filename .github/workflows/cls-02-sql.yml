@@ -592,6 +592,23 @@ jobs:
           test "$(tail -n 1 "$fixture")" = "rollback;"
           { head -n -1 "$fixture"; cat supabase/tests/msg-04-simulation-worker.sql; } | docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci
           docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci -c "do \$\$ begin if exists(select 1 from app_private.notification_queue_events) or exists(select 1 from app_private.notification_dispatch_attempts) or exists(select 1 from app_private.notification_dispatch_outcomes) or exists(select 1 from app_private.notification_simulator_runs) or exists(select 1 from app_private.notification_simulator_callbacks) or exists(select 1 from app_private.notification_events) or exists(select 1 from app_private.notification_deliveries) then raise exception 'MSG worker fixtures persisted'; end if; end \$\$;"
+      - name: Apply MSG opt-in simulation scheduler
+        shell: bash
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci -1 < supabase/migrations/20261214164500_msg_04_simulation_scheduler.sql
+      - name: Run MSG simulation scheduler regression
+        shell: bash
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          fixture=supabase/tests/msg-02-notification-event-storage.sql
+          test "$(tail -n 1 "$fixture")" = "rollback;"
+          { head -n -1 "$fixture"; cat supabase/tests/msg-04-simulation-scheduler.sql; } | docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci
+          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci -c "do \$\$ begin if exists(select 1 from app_private.notification_simulation_schedules) or exists(select 1 from app_private.notification_queue_events) or exists(select 1 from app_private.notification_dispatch_attempts) or exists(select 1 from app_private.notification_dispatch_outcomes) or exists(select 1 from app_private.notification_simulator_runs) or exists(select 1 from app_private.notification_simulator_callbacks) or exists(select 1 from app_private.notification_events) or exists(select 1 from app_private.notification_deliveries) then raise exception 'MSG scheduler fixtures persisted'; end if; end \$\$;"
       - name: Verify rollback and least-privilege grants
         shell: bash
         env:
