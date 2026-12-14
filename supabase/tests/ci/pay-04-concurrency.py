@@ -332,6 +332,17 @@ def main():
                          "unpaid": 0, "audit_mismatches": 0, "audits": 8, "header_mismatches": 0},
               f"Concurrency ledger mismatch: {totals}")
         print("PASS: committed ledger and audit reconciliation", totals, flush=True)
+        # All committed payments were made after the producer hook migration.
+        # Concurrent identical replays and rolled-back/denied requests must not
+        # add another event. Fixture intentionally has no designated recipients.
+        check(query("select count(*) from app_private.notification_events;") == "8"
+              and query("select count(*) from app_private.notification_deliveries;") == "8"
+              and query("select count(*) from app_private.notification_deliveries where initial_status='FAILED' and initial_failure_code='RECIPIENT_UNAVAILABLE';") == "8"
+              and query("select count(*) from public.payment_transactions t where (select count(*) from app_private.notification_events e where e.institute_id=t.institute_id and e.source_id=t.id and e.event_type='PAYMENT_CONFIRMED')<>1;") == "0"
+              and query("select count(*) from app_private.notification_dispatch_attempts;") == "0",
+              "Concurrent payment notification capture mismatch")
+        print("PASS: one logical intent per committed payment; no duplicate dispatch", flush=True)
+
     finally:
         for process in PROCESSES:
             if process.poll() is None:
