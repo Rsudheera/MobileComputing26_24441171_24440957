@@ -75,6 +75,7 @@ jobs:
           psql_ci -1 < supabase/migrations/20261212103508_pay_02_fee_obligations.sql
           psql_ci -1 < supabase/migrations/20261214042932_pay_02_fee_generation.sql
           psql_ci -1 < supabase/migrations/20261214044528_pay_02_outstanding_fees.sql
+          psql_ci -1 < supabase/migrations/20261214051000_pay_03_payment_transactions.sql
       - name: Run rollback-only class operation assertions
         shell: bash
         env:
@@ -180,6 +181,13 @@ jobs:
         run: |
           set -euo pipefail
           docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci < supabase/tests/pay-02-outstanding-fees.sql
+      - name: Run cash transaction schema regression
+        shell: bash
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci < supabase/tests/pay-03-payment-transactions.sql
       - name: Verify rollback and least-privilege grants
         shell: bash
         env:
