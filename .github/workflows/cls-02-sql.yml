@@ -73,7 +73,8 @@ jobs:
           # PAY-02.1 candidate monthly fee preview.
           psql_ci -1 < supabase/migrations/20261212102720_pay_02_monthly_fee_preview.sql
           psql_ci -1 < supabase/migrations/20261212103508_pay_02_fee_obligations.sql
-          psql_ci -1 < supabase/migrations/20261212104000_pay_02_fee_generation.sql
+          psql_ci -1 < supabase/migrations/20261214042932_pay_02_fee_generation.sql
+          psql_ci -1 < supabase/migrations/20261214043500_pay_02_outstanding_fees.sql
       - name: Run rollback-only class operation assertions
         shell: bash
         env:
@@ -172,6 +173,13 @@ jobs:
         run: |
           set -euo pipefail
           docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci < supabase/tests/pay-02-fee-generation.sql
+      - name: Run outstanding fee regression
+        shell: bash
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci < supabase/tests/pay-02-outstanding-fees.sql
       - name: Verify rollback and least-privilege grants
         shell: bash
         env:
