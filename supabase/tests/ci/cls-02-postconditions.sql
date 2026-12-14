@@ -16,6 +16,12 @@ begin
      or exists(select 1 from app_private.attendance_corrections) then
     raise exception 'CLS-02 test fixtures were not rolled back';
   end if;
+  if (select count(*) from app_private.notification_templates) <> 5
+     or exists(select 1 from app_private.notification_templates where version<>1 or language_code<>'en' or channel<>'SMS')
+     or has_table_privilege('anon','app_private.notification_templates','SELECT,INSERT,UPDATE,DELETE,TRUNCATE')
+     or has_table_privilege('authenticated','app_private.notification_templates','SELECT,INSERT,UPDATE,DELETE,TRUNCATE') then
+    raise exception 'Unexpected notification catalog or client grants';
+  end if;
   if (select count(*) from auth.users) <> 1 or (select count(*) from auth.sessions) <> 1 then
     raise exception 'Unexpected CI auth fixture count';
   end if;
