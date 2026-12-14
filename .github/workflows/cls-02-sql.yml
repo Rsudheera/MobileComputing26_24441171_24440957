@@ -392,7 +392,7 @@ jobs:
           PG_CONTAINER: ${{ job.services.postgres.id }}
         run: |
           set -euo pipefail
-          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci -1 < supabase/migrations/20261214131000_att_03_manual_attendance.sql
+          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci -1 < supabase/migrations/20261214130251_att_03_manual_attendance.sql
       - name: Run manual roster attendance regression
         shell: bash
         env:
@@ -407,6 +407,14 @@ jobs:
         run: |
           set -euo pipefail
           docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci < supabase/tests/ci/cls-02-postconditions.sql
+      - name: Run independent-session manual and QR attendance concurrency regression
+        shell: bash
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          python3 -m py_compile supabase/tests/ci/att-03-concurrency.py
+          python3 supabase/tests/ci/att-03-concurrency.py
       - name: Run independent-session attendance concurrency regression
         shell: bash
         env:
