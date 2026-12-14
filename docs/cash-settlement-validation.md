@@ -1,6 +1,6 @@
 # PAY-03.4 — Cash settlement validation and preview
 
-Candidate only; not deployed. The recording API already enforces full settlement. This slice adds a read-only preflight quote for selecting obligations and shares the exact payable-selection rules with the locked cash writer. It does not alter the previously approved fee policy or recorded obligations.
+Deployed to development. The recording API already enforces full settlement. This slice adds a read-only preflight quote for selecting obligations and shares the exact payable-selection rules with the locked cash writer. It does not alter the previously approved fee policy or recorded obligations.
 
 ## API
 
@@ -25,6 +25,10 @@ Show the server total and item breakdown before cash confirmation. Submit record
 
 ## Failure handling and verification
 
-New rollback-only SQL regression tests cover deterministic quote amounts and item ordering, nonmutating previews, invalid selections, multidimensional arrays, authorization, rejection of mixed settled/unsettled selections, unchanged replay after payment, and forced audit-insert failure after header/allocation insertion. The fault injection is scoped to disposable CI database cls02_ci; it confirms that a failed audit leaves no payment, allocations or audit event, leaves the obligation payable and permits reuse of the original failed request key. No fault injection is deployed. The earlier cash writer tests remain in CI and are run against their original migration boundary; the new tests exercise the revised writer. SQL execution pending CI and hosted HTTP acceptance pending. No parallel stress testing or real device testing yet.
+New rollback-only SQL regression tests cover deterministic quote amounts and item ordering, nonmutating previews, invalid selections, multidimensional arrays, authorization, rejection of mixed settled/unsettled selections, unchanged replay after payment, and forced audit-insert failure after header/allocation insertion. The fault injection is scoped to disposable CI database cls02_ci; it confirms that a failed audit leaves no payment, allocations or audit event, leaves the obligation payable and permits reuse of the original failed request key. No fault injection is deployed. The earlier cash writer tests remain in CI and are run against their original migration boundary; the new tests exercise the revised writer. Pre-merge and post-merge SQL CI passed; hosted HTTP acceptance pending. No parallel stress testing or real device testing yet.
 
 PAY-03.5 must replace the provisional GENERATED_OBLIGATIONS_ONLY query with allocation-derived balances. Real payment collection UI remains gated until ledger-based balances and integration acceptance. Receipt document generation, card activation, notifications, offline recording and adjustments remain out of scope. No production change. Review/merge before deploying this candidate to development.
+
+## Verified development deployment — 2026-12-14
+
+PR #54 merged at a08136b31abdf23534700f30340bf81b11f6b6e7. Pre-merge and post-merge CI passed (post-merge SQL 49221201577 and repository 49221201543). Applied exact reviewed blob a05fdec252b28869c836f3cfa1470b1e741de7e9 as 20261214054447_pay_03_settlement_validation; candidate filename reconciled unchanged. Public wrapper is invoker; authenticated preview execute permitted, anonymous execute and direct internal validator execute denied. Zero transactions/allocations, two unchanged synthetic obligations and 297 unchanged audits. Security advisor findings unchanged: authenticated GraphQL discoverability of 20 tables, private registration no-policy info, leaked-password protection disabled. No production changes or cash recording during deployment.

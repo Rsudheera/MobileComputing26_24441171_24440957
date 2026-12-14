@@ -29,3 +29,7 @@ Rollback-only SQL tests cover owner and delegated staff, separate tenants, revoc
 ## Verified development deployment — 2026-12-14
 
 PR #48 merged at 88111f83e626b48e87f7e02daec040c50395b082. Post-merge SQL regression 49214075851 and repository checks 49214075848 succeeded. Applied the exact tested blob 85c945b909641a5cd284bdcae2d17cc77471d57b as 20261214044528_pay_02_outstanding_fees; filename reconciled without SQL changes. Verified authenticated execute, public invoker mode, no anonymous execute, and unchanged counts (0 fee obligations, 12 enrolments, 270 audit events) across deployment. Security advisor findings unchanged. No production deployment or financial writes.
+
+## PAY-03.5 successor contract
+
+Once PAY-03.5 is deployed, this historical PAY-02.4 provisional calculation is replaced by [allocation-derived balances](ledger-balances.md). Use that document for current response fields and status semantics; the public RPC arguments remain unchanged.
