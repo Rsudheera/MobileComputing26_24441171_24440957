@@ -336,7 +336,7 @@ jobs:
           PG_CONTAINER: ${{ job.services.postgres.id }}
         run: |
           set -euo pipefail
-          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci -1 < supabase/migrations/20261214100000_card_03_session_validation.sql
+          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci -1 < supabase/migrations/20261214101032_card_03_session_validation.sql
       - name: Run selected-session QR validation regression
         shell: bash
         env:
@@ -351,6 +351,14 @@ jobs:
         run: |
           set -euo pipefail
           docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci < supabase/tests/ci/cls-02-postconditions.sql
+      - name: Run independent-session card validation concurrency regression
+        shell: bash
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          python3 -m py_compile supabase/tests/ci/card-03-concurrency.py
+          python3 supabase/tests/ci/card-03-concurrency.py
       - name: Run independent-session payment concurrency regression
         shell: bash
         env:
