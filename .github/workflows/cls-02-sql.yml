@@ -556,6 +556,23 @@ jobs:
           { head -n -1 "$fixture"; head -n -1 "$retries"; cat supabase/tests/msg-03-manual-resend.sql; } | docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci
           { head -n -1 "$fixture"; cat supabase/tests/msg-03-manual-resend-terminal.sql; } | docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci
           docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci -c "do \$\$ begin if exists(select 1 from app_private.notification_manual_resends) or exists(select 1 from app_private.notification_dispatch_attempts) or exists(select 1 from app_private.notification_dispatch_outcomes) or exists(select 1 from app_private.notification_queue_events) or exists(select 1 from app_private.notification_events) or exists(select 1 from app_private.notification_deliveries) then raise exception 'MSG resend fixtures persisted'; end if; end \$\$;"
+      - name: Apply MSG simulated provider and signed callbacks
+        shell: bash
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci -1 < supabase/migrations/20261214154930_msg_03_simulated_provider_callbacks.sql
+      - name: Run MSG simulator and callback regression
+        shell: bash
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          fixture=supabase/tests/msg-02-notification-event-storage.sql
+          test "$(tail -n 1 "$fixture")" = "rollback;"
+          { head -n -1 "$fixture"; cat supabase/tests/msg-03-simulated-provider-callbacks.sql; } | docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci
+          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci -c "do \$\$ begin if exists(select 1 from app_private.notification_simulator_runs) or exists(select 1 from app_private.notification_simulator_callbacks) or exists(select 1 from app_private.notification_dispatch_attempts) or exists(select 1 from app_private.notification_dispatch_outcomes) or exists(select 1 from app_private.notification_queue_events) or exists(select 1 from app_private.notification_events) or exists(select 1 from app_private.notification_deliveries) then raise exception 'MSG simulator fixtures persisted'; end if; end \$\$;"
       - name: Verify rollback and least-privilege grants
         shell: bash
         env:
@@ -563,6 +580,14 @@ jobs:
         run: |
           set -euo pipefail
           docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci < supabase/tests/ci/cls-02-postconditions.sql
+      - name: Run independent-session MSG simulator and callback contention
+        shell: bash
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          python3 -m py_compile supabase/tests/ci/msg-03-callback-concurrency.py
+          python3 supabase/tests/ci/msg-03-callback-concurrency.py
       - name: Run independent-session MSG dispatch concurrency regression
         shell: bash
         env:
