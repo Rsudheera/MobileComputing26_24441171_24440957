@@ -1,6 +1,6 @@
 # PAY-03.7 — Cash payment HTTP acceptance
 
-Collection: [pay-03-payment-management.postman_collection.json](../supabase/tests/postman/pay-03-payment-management.postman_collection.json). 81 ordered requests, one iteration, development only. PAY-03.1–03.6 reviewed migrations are deployed. Script syntax and JSON structure checked; hosted HTTP execution pending.
+Collection: [pay-03-payment-management.postman_collection.json](../supabase/tests/postman/pay-03-payment-management.postman_collection.json). 81 ordered requests, one iteration, development only. PAY-03.1–03.6 reviewed migrations are deployed. Script syntax and JSON structure checked; hosted HTTP acceptance passed as reported by the developer on 2026-12-14.
 
 ## Environment
 
@@ -34,3 +34,7 @@ A successful run creates **four permanent fee obligations, three immutable payme
 ## Acceptance
 
 Import the collection, select the dedicated development environment and set explicit opt-ins. Run all 81 requests with one iteration. Record request/assertion counts, fixture prefix, transaction/receipt references and any failed requests. CI runs isolated rollback-only SQL tests, not this hosted collection. The collection covers sequential retry behavior; simultaneous requests and offline recovery remain PAY-04 work. After successful hosted testing, PAY-03.8 verifies migration parity, ledger totals, allocations, audit counts and permissions, and records the frontend handoff. Do not enable production collection before subsequent security and concurrency gates.
+
+## Acceptance record — 2026-12-14
+
+Developer reported all Postman tests passed after merging PR #57 (229b0b65a87d4060cbcb27efa10aa03fd41b9879). The collection contains 81 ordered requests; executed assertion count and exported Runner report were not provided, so HTTP acceptance is user-reported rather than independently replayed. Both pre- and post-merge CI checks passed (post-merge SQL 49225412641 and repository 49225412717). Independent read-only verification confirmed all 27 migration filenames match the development history, 4 PAY3 obligations on 2 archived students and 2 archived classes, 3 payment headers, 4 allocations, exactly one two-allocation transaction, LKR 6400 generated/collected/allocated, zero allocation mismatches and one recording audit per transaction. Total development ledger: 6 obligations (including 2 prior PAY-02 fixtures), 3 transactions, 4 allocations. No test rerun or new financial writes during verification. See [PAY-03 closure and frontend handoff](payment-frontend-handoff.md).
