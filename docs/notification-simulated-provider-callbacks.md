@@ -48,3 +48,7 @@ Existing MSG history and resend Postman collections remain applicable after appr
 ## Handoff
 
 Capture interface unchanged: app_private.capture_notification_event(institute_id,event_type,source_id). PAY/ATT/SCH own business hooks and committed-source event integration; do not activate live dispatch until producer transaction/outbox contract and provider gate verified. REP should use authorized redacted history/aggregate API, not private storage. MSG-04: approved provider/budget, real adapter, verified webhook, scheduler, credentials and safe release integration; separate approval required. CARD email/WhatsApp not included here. No actual external SMS sends.
+
+## Hosted deployment — 14 December 2026
+
+PR #93 merged at 3dfdbf9; feature CI SQL 49329906137 and repository 49329906143 passed. Owner reported all 43 existing Postman requests passed before this deployment. Owner explicitly approved deployment. Hosted history 47 → 48; actual version 20261214161401, identical reviewed SQL blob de40a696a8f13a3d1e22a31d17086cdb8efd2be7. No migration reapplied. Post-deployment checks: adapter/callback functions present, pgcrypto HMAC executed, simulator tables RLS enabled and no anon/authenticated SELECT, 411 audits, 7 payments, 2 attendance records, 40 sessions unchanged, all notification/simulator evidence counts zero. Repeat read-only Postman smoke after deployment; no live sending or public webhook. MSG-04 remains provider/budget gated.
