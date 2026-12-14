@@ -33,3 +33,6 @@ enabled = true
 
 [realtime]
 enabled = true
+
+[functions.payment-receipt]
+verify_jwt = true
