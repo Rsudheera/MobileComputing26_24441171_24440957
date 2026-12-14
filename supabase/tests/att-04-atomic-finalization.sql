@@ -145,7 +145,7 @@ begin
  insert into public.fee_obligations(institute_id,class_id,student_id,period_start,period_end,fee_setting_id,policy_id,policy_source,reduced_fee_enabled,eligibility_threshold,reduced_fee_percent,scheduled_dates,eligible_dates,scheduled_days,eligible_days,rate_percent,base_amount,amount,due_date,created_by_membership_id)
  select institute_id,class_id,sa,period_start,period_end,fee_setting_id,policy_id,policy_source,reduced_fee_enabled,eligibility_threshold,reduced_fee_percent,scheduled_dates,eligible_dates,scheduled_days,eligible_days,rate_percent,base_amount,amount,due_date,created_by_membership_id from public.fee_obligations where id=current_setting('attclose.past_o')::uuid returning id into paid_o;
  perform set_config('attclose.paid_past_o',paid_o::text,true);
-end $;
+end $$;
 set local role authenticated;
 do $$
 declare ia uuid:=current_setting('attclose.ia')::uuid; ib uuid:=current_setting('attclose.ib')::uuid;
@@ -221,9 +221,12 @@ reset role;
 -- Forced finalization audit failure must leave no closure or absence.
 alter table public.audit_events add constraint attclose_force_failure check(action<>'FINALIZE_SESSION_ATTENDANCE') not valid;
 set local role authenticated;
-do $$ begin
+do $$ declare failed_constraint text; begin
  begin perform public.finalize_session_attendance(current_setting('attclose.ia')::uuid,current_setting('attclose.class')::uuid,current_setting('attclose.past_session')::uuid,current_setting('attclose.token'),true);
- raise exception 'Forced failure accepted'; exception when check_violation then null; end;
+ raise exception 'Forced failure accepted'; exception when check_violation then
+ get stacked diagnostics failed_constraint=constraint_name;
+ if failed_constraint is distinct from 'attclose_force_failure' then raise; end if;
+ end;
 end $$;
 reset role;
 do $$ begin
