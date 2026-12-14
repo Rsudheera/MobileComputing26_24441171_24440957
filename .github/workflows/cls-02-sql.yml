@@ -258,6 +258,22 @@ jobs:
         run: |
           set -euo pipefail
           docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci < supabase/tests/pay-03-payment-history.sql
+      - name: Apply post-lock authorization hardening
+        shell: bash
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci -1 < supabase/migrations/20261214064000_pay_04_post_lock_authorization.sql
+      - name: Regress shared authorization callers after hardening
+        shell: bash
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          for test in per-03-student-management per-03-guardian-recipients per-03-people-integration enr-02-enrolment-management enr-02-roster-integration pay-02-monthly-fee-preview pay-02-fee-generation pay-03-cash-payment-api pay-03-settlement-validation pay-03-ledger-balances pay-03-payment-history; do
+            docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci < "supabase/tests/$test.sql"
+          done
       - name: Verify rollback and least-privilege grants
         shell: bash
         env:
