@@ -562,6 +562,8 @@ jobs:
           PG_CONTAINER: ${{ job.services.postgres.id }}
         run: |
           set -euo pipefail
+          # Match the hosted Supabase pgcrypto namespace in this disposable CI database.
+          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci -c "create schema if not exists extensions; create extension if not exists pgcrypto with schema extensions;"
           docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci -1 < supabase/migrations/20261214154930_msg_03_simulated_provider_callbacks.sql
       - name: Run MSG simulator and callback regression
         shell: bash
