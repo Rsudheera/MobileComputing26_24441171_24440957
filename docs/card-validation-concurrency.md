@@ -2,7 +2,7 @@
 
 ## Status
 
-Candidate regression suite; not yet executed in CI. The CARD-03.1 reviewed migration is already deployed to development as 20261214101032_card_03_session_validation. This PR reconciles that exact filename, adds concurrency coverage and documents the scan/write boundary. No new database migration or hosted business write.
+Regression suite merged and passed pre-merge and post-merge CI. The CARD-03.1 reviewed migration is already deployed to development as 20261214101032_card_03_session_validation. This PR reconciles that exact filename, adds concurrency coverage and documents the scan/write boundary. No new database migration or hosted business write.
 
 ## Concurrency contract
 
@@ -19,7 +19,7 @@ The standard-library Python runner uses independent authenticated psql connectio
 - Rejected scans have exactly status, valid:false, binding:false and no card, student, payment or tenant metadata.
 - Final disposable ledger reconciliation: two synthetic payments and allocations totaling LKR 10200, three retained card versions (one active in the separate institute), two issuance audits, one replacement audit, one revocation audit, two payment audits and one cancellation audit. No scan-created business rows or audits. Verify original migrated CI database remains empty of card/payment records.
 
-Earlier CARD-03.1 rollback regression still covers malformed/unknown tokens, wrong class/institute, non-covered dates, expired cards, cancelled/rescheduled/finalised sessions, inactive enrolment/student and permissions. PAY-04 concurrency regression remains enabled. These are SQL-level tests with simulated authenticated JWT claims, not live HTTP races or device/camera tests. New runtime results are pending GitHub Actions. No production deployment.
+Earlier CARD-03.1 rollback regression still covers malformed/unknown tokens, wrong class/institute, non-covered dates, expired cards, cancelled/rescheduled/finalised sessions, inactive enrolment/student and permissions. PAY-04 concurrency regression remains enabled. These are SQL-level tests with simulated authenticated JWT claims, not live HTTP races or device/camera tests. Pre-merge and post-merge GitHub Actions runtime checks passed. No production deployment.
 
 ## Decisions and unresolved policy
 
@@ -28,3 +28,7 @@ Keep CARD-03.1 fail-closed immutable paid eligible_dates rule. A session moved t
 Prior authorization regression verifies live session expiry/deletion/banned user for payments and shared helper. New scan concurrency exercises deletion and expiry; additional hosted permission/lock/latency and rate-limit validation remain release gates. QR token is opaque but copyable; server eligibility is not proof of physical presence. Do not put raw tokens in logs or shared exports. Gateway logging and retention require a production review. Supabase current changelog unavailable via web; existing deployed APIs and schema used. No changes to SRS or external tracker.
 
 Next CARD-03.3: guarded hosted integration collection and frontend contract; active synthetic fixtures will need explicit opt-in if no reusable eligible paid card exists. After acceptance, ATT-02 will implement atomic attendance recording, not a separate client-side update based on VALID.
+
+## Verified completion — 2026-12-14
+
+PR #70 merged at 53a6c5c950015bc347a1d904041ea89840dfd30d. Pre-merge SQL/repository CI 49262571292 / 49262571217 and post-merge 49263822798 / 49263822879 passed. All 33 repository migration filenames match the development database. Independently verified three retained cards (zero active), four payment transactions, five allocations, eight obligations, LKR 8400 cash and 352 audit events unchanged. Public validation RPC remains authenticated-only and private evaluator denied. Advisor findings unchanged: two private no-policy informational findings, 20 authenticated GraphQL discoverable tables, leaked-password protection disabled. No new migration or hosted writes. See [CARD-03.3 HTTP acceptance](card-03-http-tests.md).
