@@ -1,6 +1,6 @@
 # CARD-02.2 — Authorized initial class card issuance
 
-Candidate 20261214081000_card_02_initial_issuance.sql; not deployed. SRS section 8 CARD-01–04 and AC-04/06 require the six card fields, opaque token, full-payment entitlement, lifecycle and safe replacement. This slice implements the issuance logic but intentionally does **not** grant client EXECUTE until lifecycle and token loss recovery are ready. No automatic card activation in the cash writer yet. Payment recording remains independent of card delivery.
+Candidate 20261214081000_card_02_initial_issuance.sql; deployed to development with client execution disabled. SRS section 8 CARD-01–04 and AC-04/06 require the six card fields, opaque token, full-payment entitlement, lifecycle and safe replacement. This slice implements the issuance logic but intentionally does **not** grant client EXECUTE until lifecycle and token loss recovery are ready. No automatic card activation in the cash writer yet. Payment recording remains independent of card delivery.
 
 ## Planned endpoint
 
@@ -25,4 +25,8 @@ Raw token exists only in the CREATED response; database stores SHA-256 digest. N
 
 ## Regression and verification
 
-Rollback-only SQL CI uses actual record_cash_payment and future synthetic fee coverage, tests paid/unpaid/zero/foreign obligation and missing/archived enrolment eligibility, assigned teacher names, local payment date, one-time token hash, idempotent metadata, owner/delegated staff authorization, restricted/invalid sessions, private audit without token, no additional payment writes, and client execution gate. Does not demonstrate hosted client issuance, lost-response replacement, expiration scan validation or artifact delivery. CI pending. No new hosted card or payment records, no production changes. External tracker remains unchanged. Supabase changelog unavailable via web; connected RLS documentation consulted. Review/merge before deployment.
+Rollback-only SQL CI uses actual record_cash_payment and future synthetic fee coverage, tests paid/unpaid/zero/foreign obligation and missing/archived enrolment eligibility, assigned teacher names, local payment date, one-time token hash, idempotent metadata, owner/delegated staff authorization, restricted/invalid sessions, private audit without token, no additional payment writes, and client execution gate. Does not demonstrate hosted client issuance, lost-response replacement, expiration scan validation or artifact delivery. Pre-merge and post-merge CI passed. No new hosted card or payment records, no production changes. External tracker remains unchanged. Supabase changelog unavailable via web; connected RLS documentation consulted. Review/merge before deployment.
+
+## Verified development deployment — 2026-12-14
+
+PR #66 merged at 9f0c3d0aade73d6e4a2ec96b8b83f7082b1df8ee. Pre-merge SQL/repository CI 49239623250 / 49239623261 and post-merge 49241615534 / 49241615553 passed. Exact tested blob 977d57298fe96e9f49acf099526f85641fb05633 applied as 20261214092349_card_02_initial_issuance; filename reconciled unchanged. Both authenticated and anonymous execution remained denied. Zero card records, three payments, four allocations, six obligations, 330 audit events unchanged. Advisor findings unchanged: two intentional RLS no-policy informational findings, 20 authenticated GraphQL discoverable tables, leaked-password protection disabled. No hosted card issuance or financial writes. See [CARD-02.3 lifecycle successor](card-lifecycle.md) for the candidate authenticated API and replacement/revocation contract.
