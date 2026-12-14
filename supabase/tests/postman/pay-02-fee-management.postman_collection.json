@@ -1,0 +1,3478 @@
+{
+  "info": {
+    "name": "PAY-02.5 — Development fee policy, issuance and outstanding fees",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Development only. Run full ordered collection once, with synthetic institute identities and explicit opt-in to permanent synthetic obligations. Creates unique synthetic class/student/sessions/enrolments, changes only synthetic class policy, issues two immutable test obligations, then cancels/withdraws/archives fixtures; obligations and history remain. No payment transactions. Requires at least two future local dates in current month. See docs/pay-02-http-tests.md."
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const req=[\"baseUrl\",\"publishableKey\",\"ownerAEmail\",\"ownerAPassword\",\"ownerBEmail\",\"ownerBPassword\",\"staffEmail\",\"staffPassword\",\"ownerAInstituteId\",\"ownerBInstituteId\"];",
+          "const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+          "if(req.some(k=>!pm.environment.get(k))||pm.environment.get(\"baseUrl\")!==\"https://gbyvposqacszorbagsuy.supabase.co\"||!uuid.test(pm.environment.get(\"ownerAInstituteId\"))||!uuid.test(pm.environment.get(\"ownerBInstituteId\"))||pm.environment.get(\"ownerAInstituteId\")===pm.environment.get(\"ownerBInstituteId\")||[\"allowFixtureCreation\",\"payDeploymentConfirmed\",\"payImmutableFixturesAccepted\"].some(k=>pm.environment.get(k)!==\"YES\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Development-only environment, distinct synthetic institutes, deployment and permanent fixture opt-ins required\");}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Login ownerA",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/v1/token?grant_type=password",
+        "body": {
+          "mode": "raw",
+          "raw": "{{payLogin}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set(\"payReady\",\"NO\");",
+              "[\"A\",\"B\",\"S\"].forEach(k=>{pm.variables.unset(\"payToken\"+k);pm.variables.unset(\"payUser\"+k);});",
+              "const local=new Date(Date.now()+19800000);const y=local.getUTCFullYear(),m=local.getUTCMonth(),d=local.getUTCDate();",
+              "const fmt=(y,m,d)=>new Date(Date.UTC(y,m,d)).toISOString().slice(0,10);",
+              "const today=fmt(y,m,d),last=new Date(Date.UTC(y,m+1,0)).getUTCDate();",
+              "if(last-d<2){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run when at least two future local calendar dates remain this month\");}",
+              "const tag=\"PAY-\"+pm.variables.replaceIn(\"{{$guid}}\").replace(/-/g,\"\").slice(0,16).toUpperCase();",
+              "Object.entries({payCode:tag,payToday:today,payMonth:fmt(y,m,1),payNext:fmt(y,m+1,1),payNext2:fmt(y,m+2,1),payD1:fmt(y,m,d+1),payD2:fmt(y,m,d+2),payN1:fmt(y,m+1,2),payN2:fmt(y,m+1,9)}).forEach(([k,v])=>pm.variables.set(k,v));",
+              "pm.variables.set(\"payLogin\",JSON.stringify({email:pm.environment.get(\"ownerAEmail\"),password:pm.environment.get(\"ownerAPassword\")}));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&typeof b.access_token===\"string\"&&!!b.user?.id,\"ownerA authenticated\");put(\"payTokenA\",b.access_token);put(\"payUserA\",b.user.id);pm.variables.unset(\"payLogin\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Login ownerB",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/v1/token?grant_type=password",
+        "body": {
+          "mode": "raw",
+          "raw": "{{payLogin}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set(\"payLogin\",JSON.stringify({email:pm.environment.get(\"ownerBEmail\"),password:pm.environment.get(\"ownerBPassword\")}));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&typeof b.access_token===\"string\"&&!!b.user?.id,\"ownerB authenticated\");put(\"payTokenB\",b.access_token);put(\"payUserB\",b.user.id);pm.variables.unset(\"payLogin\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Login staff",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/v1/token?grant_type=password",
+        "body": {
+          "mode": "raw",
+          "raw": "{{payLogin}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set(\"payLogin\",JSON.stringify({email:pm.environment.get(\"staffEmail\"),password:pm.environment.get(\"staffPassword\")}));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&typeof b.access_token===\"string\"&&!!b.user?.id,\"staff authenticated\");put(\"payTokenS\",b.access_token);put(\"payUserS\",b.user.id);pm.variables.unset(\"payLogin\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify synthetic institute A",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/institutes?id=eq.{{ownerAInstituteId}}&select=id,name,timezone,status"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&Array.isArray(b)&&b.length===1&&b[0].id===pm.environment.get(\"ownerAInstituteId\")&&b[0].name.startsWith(\"Synthetic integration ownerA \")&&b[0].timezone===\"Asia/Colombo\"&&b[0].status===\"ACTIVE\",\"Synthetic institute A verified\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify synthetic institute B",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenB}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/institutes?id=eq.{{ownerBInstituteId}}&select=id,name,timezone,status"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&Array.isArray(b)&&b.length===1&&b[0].id===pm.environment.get(\"ownerBInstituteId\")&&b[0].name.startsWith(\"Synthetic integration ownerB \")&&b[0].timezone===\"Asia/Colombo\"&&b[0].status===\"ACTIVE\",\"Synthetic institute B verified\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify membership A",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/institute_memberships?institute_id=eq.{{ownerAInstituteId}}&user_id=eq.{{payUserA}}&select=id,role,status"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&Array.isArray(b)&&b.length===1&&b[0].role===\"OWNER_ADMIN\"&&b[0].status===\"ACTIVE\",\"Active OWNER_ADMIN membership\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify membership B",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenB}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/institute_memberships?institute_id=eq.{{ownerBInstituteId}}&user_id=eq.{{payUserB}}&select=id,role,status"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&Array.isArray(b)&&b.length===1&&b[0].role===\"OWNER_ADMIN\"&&b[0].status===\"ACTIVE\",\"Active OWNER_ADMIN membership\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify membership S",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenS}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/institute_memberships?institute_id=eq.{{ownerAInstituteId}}&user_id=eq.{{payUserS}}&select=id,role,status"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&Array.isArray(b)&&b.length===1&&b[0].role===\"ADMIN_STAFF\"&&b[0].status===\"ACTIVE\",\"Active ADMIN_STAFF membership\");ok(new Set([get(\"payUserA\"),get(\"payUserB\"),get(\"payUserS\")]).size===3,\"Distinct accounts\");put(\"payStaffMembership\",b[0].id);put(\"payReady\",\"YES\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Determine staff payment permission",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/membership_permissions?institute_id=eq.{{ownerAInstituteId}}&membership_id=eq.{{payStaffMembership}}&permission_code=eq.PAYMENT_RECORD&select=permission_code"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&Array.isArray(b)&&b.length<=1,\"Staff permission inspected without mutation\");put(\"payStaffPayment\",b.length===1?\"YES\":\"NO\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create synthetic fee class",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/class_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"CREATE_CLASS\",\n  \"payload\": {\n    \"class_code\": \"{{payCode}}\",\n    \"name\": \"Synthetic {{payCode}} fee class\",\n    \"subject\": \"Math\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&(typeof b.id===\"string\"&&b.operation===\"CREATE_CLASS\"),\"Create synthetic fee class\");put(\"payClass\",b.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create Half synthetic student",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/student_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"CREATE_STUDENT\",\n  \"payload\": {\n    \"student_code\": \"{{payCode}}-HALF\",\n    \"full_name\": \"Synthetic {{payCode}} Half\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&(typeof b.id===\"string\"&&b.operation===\"CREATE_STUDENT\"),\"Create Half synthetic student\");put(\"payHalf\",b.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create Full synthetic student",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/student_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"CREATE_STUDENT\",\n  \"payload\": {\n    \"student_code\": \"{{payCode}}-FULL\",\n    \"full_name\": \"Synthetic {{payCode}} Full\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&(typeof b.id===\"string\"&&b.operation===\"CREATE_STUDENT\"),\"Create Full synthetic student\");put(\"payFull\",b.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create None synthetic student",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/student_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"CREATE_STUDENT\",\n  \"payload\": {\n    \"student_code\": \"{{payCode}}-NONE\",\n    \"full_name\": \"Synthetic {{payCode}} None\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&(typeof b.id===\"string\"&&b.operation===\"CREATE_STUDENT\"),\"Create None synthetic student\");put(\"payNone\",b.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Configure monthly base fee",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/class_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"SET_MONTHLY_FEE\",\n  \"payload\": {\n    \"class_id\": \"{{payClass}}\",\n    \"amount\": 2000,\n    \"due_day\": 31,\n    \"effective_from\": \"{{payToday}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&(typeof b.id===\"string\"&&b.operation===\"SET_MONTHLY_FEE\"),\"Configure monthly base fee\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create synthetic session D1",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/class_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"CREATE_SESSION\",\n  \"payload\": {\n    \"class_id\": \"{{payClass}}\",\n    \"starts_at\": \"{{payD1}}T16:00:00+05:30\",\n    \"ends_at\": \"{{payD1}}T17:00:00+05:30\",\n    \"venue_name\": \"Synthetic {{payCode}} venue\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&(typeof b.id===\"string\"&&b.operation===\"CREATE_SESSION\"),\"Create synthetic session D1\");put(\"paySessionD1\",b.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create synthetic session D2",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/class_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"CREATE_SESSION\",\n  \"payload\": {\n    \"class_id\": \"{{payClass}}\",\n    \"starts_at\": \"{{payD2}}T16:00:00+05:30\",\n    \"ends_at\": \"{{payD2}}T17:00:00+05:30\",\n    \"venue_name\": \"Synthetic {{payCode}} venue\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&(typeof b.id===\"string\"&&b.operation===\"CREATE_SESSION\"),\"Create synthetic session D2\");put(\"paySessionD2\",b.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create synthetic session N1",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/class_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"CREATE_SESSION\",\n  \"payload\": {\n    \"class_id\": \"{{payClass}}\",\n    \"starts_at\": \"{{payN1}}T16:00:00+05:30\",\n    \"ends_at\": \"{{payN1}}T17:00:00+05:30\",\n    \"venue_name\": \"Synthetic {{payCode}} venue\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&(typeof b.id===\"string\"&&b.operation===\"CREATE_SESSION\"),\"Create synthetic session N1\");put(\"paySessionN1\",b.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create synthetic session N2",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/class_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"CREATE_SESSION\",\n  \"payload\": {\n    \"class_id\": \"{{payClass}}\",\n    \"starts_at\": \"{{payN2}}T16:00:00+05:30\",\n    \"ends_at\": \"{{payN2}}T17:00:00+05:30\",\n    \"venue_name\": \"Synthetic {{payCode}} venue\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&(typeof b.id===\"string\"&&b.operation===\"CREATE_SESSION\"),\"Create synthetic session N2\");put(\"paySessionN2\",b.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Enrol Half current",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/enrolment_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"CREATE_ENROLMENT\",\n  \"payload\": {\n    \"class_id\": \"{{payClass}}\",\n    \"student_id\": \"{{payHalf}}\",\n    \"start_date\": \"{{payD1}}\",\n    \"end_date\": \"{{payD2}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&(typeof b.id===\"string\"&&b.operation===\"CREATE_ENROLMENT\"),\"Enrol Half current\");put(\"payEHalf\",b.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Enrol Full current",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/enrolment_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"CREATE_ENROLMENT\",\n  \"payload\": {\n    \"class_id\": \"{{payClass}}\",\n    \"student_id\": \"{{payFull}}\",\n    \"start_date\": \"{{payD1}}\",\n    \"end_date\": \"{{payNext}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&(typeof b.id===\"string\"&&b.operation===\"CREATE_ENROLMENT\"),\"Enrol Full current\");put(\"payEFull\",b.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Enrol Half future",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/enrolment_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"CREATE_ENROLMENT\",\n  \"payload\": {\n    \"class_id\": \"{{payClass}}\",\n    \"student_id\": \"{{payHalf}}\",\n    \"start_date\": \"{{payN1}}\",\n    \"end_date\": \"{{payN2}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&(typeof b.id===\"string\"&&b.operation===\"CREATE_ENROLMENT\"),\"Enrol Half future\");put(\"payEFuture\",b.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read current inherited policy",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/get_monthly_fee_policy",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"target_class_id\": \"{{payClass}}\",\n  \"month_start\": \"{{payMonth}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&([\"SYSTEM_DEFAULT\",\"INSTITUTE\"].includes(b.source)&&typeof b.reduced_fee_enabled===\"boolean\"&&Number.isInteger(b.eligibility_threshold)&&Number.isInteger(b.reduced_fee_percent)&&(b.source!==\"SYSTEM_DEFAULT\"||(b.eligibility_threshold===50&&b.reduced_fee_percent===60&&b.reduced_fee_enabled===true))),\"Current inherited policy valid\");put(\"payCurrentPolicy\",JSON.stringify(b));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Set future class override",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/set_monthly_fee_policy",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"target_class_id\": \"{{payClass}}\",\n  \"effective_month\": \"{{payNext}}\",\n  \"policy_mode\": \"CUSTOM\",\n  \"reduced_enabled\": true,\n  \"threshold_percent\": 50,\n  \"reduced_percent\": 75\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&(b.mode===\"CUSTOM\"&&b.policy.source===\"CLASS\"&&b.policy.reduced_fee_percent===75),\"Class override saved\");put(\"payOverride\",b.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject duplicate policy version",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/set_monthly_fee_policy",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"target_class_id\": \"{{payClass}}\",\n  \"effective_month\": \"{{payNext}}\",\n  \"policy_mode\": \"CUSTOM\",\n  \"reduced_enabled\": true,\n  \"threshold_percent\": 50,\n  \"reduced_percent\": 80\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code>=400&&pm.response.code<500&&b.code===\"22023\",\"Duplicate version rejected\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject invalid percentage",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/set_monthly_fee_policy",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"target_class_id\": \"{{payClass}}\",\n  \"effective_month\": \"{{payNext2}}\",\n  \"policy_mode\": \"CUSTOM\",\n  \"reduced_enabled\": true,\n  \"threshold_percent\": 101,\n  \"reduced_percent\": 75\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code>=400&&pm.response.code<500&&b.code===\"22023\",\"Invalid threshold rejected\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Staff cannot set policy",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenS}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/set_monthly_fee_policy",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"target_class_id\": \"{{payClass}}\",\n  \"effective_month\": \"{{payNext2}}\",\n  \"policy_mode\": \"CUSTOM\",\n  \"reduced_enabled\": true,\n  \"threshold_percent\": 50,\n  \"reduced_percent\": 80\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code>=400&&pm.response.code<500&&b.code===\"42501\",\"Staff policy mutation denied\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Future class override resolves",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/get_monthly_fee_policy",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"target_class_id\": \"{{payClass}}\",\n  \"month_start\": \"{{payNext}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&(b.source===\"CLASS\"&&b.policy_id===get(\"payOverride\")&&b.eligibility_threshold===50&&b.reduced_fee_percent===75),\"Future override resolved\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Future 75 percent preview",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/monthly_fee_preview",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"target_class_id\": \"{{payClass}}\",\n  \"target_student_id\": \"{{payHalf}}\",\n  \"month_start\": \"{{payNext}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&(b.status===\"PREVIEW\"&&b.scheduled_days===2&&b.eligible_days===1&&b.rate_percent===75&&Number(b.amount)===1500&&b.policy.policy_id===get(\"payOverride\")),\"Configured 75 percent calculated\");put(\"payQFuture\",JSON.stringify(b));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Restore class inheritance",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/set_monthly_fee_policy",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"target_class_id\": \"{{payClass}}\",\n  \"effective_month\": \"{{payNext2}}\",\n  \"policy_mode\": \"INHERIT\",\n  \"reduced_enabled\": null,\n  \"threshold_percent\": null,\n  \"reduced_percent\": null\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&(b.mode===\"INHERIT\"&&[\"SYSTEM_DEFAULT\",\"INSTITUTE\"].includes(b.policy.source)),\"Inheritance restored\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Prior override preserved",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/get_monthly_fee_policy",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"target_class_id\": \"{{payClass}}\",\n  \"month_start\": \"{{payNext}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&(b.policy_id===get(\"payOverride\")&&b.reduced_fee_percent===75),\"Earlier class override preserved\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Half current fee preview",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/monthly_fee_preview",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"target_class_id\": \"{{payClass}}\",\n  \"target_student_id\": \"{{payHalf}}\",\n  \"month_start\": \"{{payMonth}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "const p=JSON.parse(get(\"payCurrentPolicy\"));const rate=!p.reduced_fee_enabled||1*100>2*p.eligibility_threshold?100:p.reduced_fee_percent;",
+              "ok(pm.response.code===200&&(b.status===\"PREVIEW\"&&b.binding===false&&b.scheduled_days===2&&b.eligible_days===1&&b.rate_percent===rate&&Number(b.amount)===2000*rate/100&&same(b.policy,p)),\"Half current coverage and amount\");put(\"payQHalf\",JSON.stringify(b));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Full current fee preview",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/monthly_fee_preview",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"target_class_id\": \"{{payClass}}\",\n  \"target_student_id\": \"{{payFull}}\",\n  \"month_start\": \"{{payMonth}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "const p=JSON.parse(get(\"payCurrentPolicy\"));const rate=!p.reduced_fee_enabled||2*100>2*p.eligibility_threshold?100:p.reduced_fee_percent;",
+              "ok(pm.response.code===200&&(b.status===\"PREVIEW\"&&b.binding===false&&b.scheduled_days===2&&b.eligible_days===2&&b.rate_percent===rate&&Number(b.amount)===2000*rate/100&&same(b.policy,p)),\"Full current coverage and amount\");put(\"payQFull\",JSON.stringify(b));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "No-coverage preview",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/monthly_fee_preview",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"target_class_id\": \"{{payClass}}\",\n  \"target_student_id\": \"{{payNone}}\",\n  \"month_start\": \"{{payMonth}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&(b.status===\"NO_ELIGIBLE_DAYS\"&&b.eligible_days===0&&Number(b.amount)===0),\"Zero eligibility\");put(\"payQNone\",JSON.stringify(b));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject missing calendar confirmation",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/generate_monthly_fee_obligation",
+        "body": {
+          "mode": "raw",
+          "raw": "{{payGenerationBody}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "const p={\"target_institute_id\":pm.variables.replaceIn(\"{{ownerAInstituteId}}\"),\"target_class_id\":pm.variables.replaceIn(\"{{payClass}}\"),\"target_student_id\":pm.variables.replaceIn(\"{{payHalf}}\"),\"month_start\":pm.variables.replaceIn(\"{{payMonth}}\"),\"schedule_confirmed\":false};p.confirmed_preview=JSON.parse(pm.variables.get(\"payQHalf\"));pm.variables.set(\"payGenerationBody\",JSON.stringify(p));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code>=400&&pm.response.code<500&&b.code===\"22023\"&&b.details===\"SCHEDULE_CONFIRMATION_REQUIRED\",\"Calendar confirmation required\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject tampered preview",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/generate_monthly_fee_obligation",
+        "body": {
+          "mode": "raw",
+          "raw": "{{payGenerationBody}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "const p={\"target_institute_id\":pm.variables.replaceIn(\"{{ownerAInstituteId}}\"),\"target_class_id\":pm.variables.replaceIn(\"{{payClass}}\"),\"target_student_id\":pm.variables.replaceIn(\"{{payHalf}}\"),\"month_start\":pm.variables.replaceIn(\"{{payMonth}}\"),\"schedule_confirmed\":true};p.confirmed_preview=JSON.parse(pm.variables.get(\"payQHalf\"));p.confirmed_preview.amount=-1;pm.variables.set(\"payGenerationBody\",JSON.stringify(p));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code>=400&&pm.response.code<500&&b.code===\"22023\"&&b.details===\"FEE_PREVIEW_CHANGED\",\"Tampered quote rejected\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject future issuance",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/generate_monthly_fee_obligation",
+        "body": {
+          "mode": "raw",
+          "raw": "{{payGenerationBody}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "const p={\"target_institute_id\":pm.variables.replaceIn(\"{{ownerAInstituteId}}\"),\"target_class_id\":pm.variables.replaceIn(\"{{payClass}}\"),\"target_student_id\":pm.variables.replaceIn(\"{{payHalf}}\"),\"month_start\":pm.variables.replaceIn(\"{{payNext}}\"),\"schedule_confirmed\":true};p.confirmed_preview=JSON.parse(pm.variables.get(\"payQFuture\"));pm.variables.set(\"payGenerationBody\",JSON.stringify(p));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code>=400&&pm.response.code<500&&b.code===\"22023\"&&b.details===\"BILLING_MONTH_NOT_CURRENT\",\"Future issuance rejected\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Staff cannot issue",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenS}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/generate_monthly_fee_obligation",
+        "body": {
+          "mode": "raw",
+          "raw": "{{payGenerationBody}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "const p={\"target_institute_id\":pm.variables.replaceIn(\"{{ownerAInstituteId}}\"),\"target_class_id\":pm.variables.replaceIn(\"{{payClass}}\"),\"target_student_id\":pm.variables.replaceIn(\"{{payHalf}}\"),\"month_start\":pm.variables.replaceIn(\"{{payMonth}}\"),\"schedule_confirmed\":true};p.confirmed_preview=JSON.parse(pm.variables.get(\"payQHalf\"));pm.variables.set(\"payGenerationBody\",JSON.stringify(p));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code>=400&&pm.response.code<500&&b.code===\"42501\",\"Staff issuance denied\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Generate half-coverage obligation",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/generate_monthly_fee_obligation",
+        "body": {
+          "mode": "raw",
+          "raw": "{{payGenerationBody}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "const p={\"target_institute_id\":pm.variables.replaceIn(\"{{ownerAInstituteId}}\"),\"target_class_id\":pm.variables.replaceIn(\"{{payClass}}\"),\"target_student_id\":pm.variables.replaceIn(\"{{payHalf}}\"),\"month_start\":pm.variables.replaceIn(\"{{payMonth}}\"),\"schedule_confirmed\":true};p.confirmed_preview=JSON.parse(pm.variables.get(\"payQHalf\"));pm.variables.set(\"payGenerationBody\",JSON.stringify(p));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&(b.status===\"CREATED\"&&b.obligation.student_id===get(\"payHalf\")&&Number(b.obligation.amount)===Number(JSON.parse(get(\"payQHalf\")).amount)&&b.obligation.eligible_days===1),\"Half obligation created\");put(\"payOHalf\",b.obligation.id);put(\"payAmountHalf\",Number(b.obligation.amount));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Generate full-coverage obligation",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/generate_monthly_fee_obligation",
+        "body": {
+          "mode": "raw",
+          "raw": "{{payGenerationBody}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "const p={\"target_institute_id\":pm.variables.replaceIn(\"{{ownerAInstituteId}}\"),\"target_class_id\":pm.variables.replaceIn(\"{{payClass}}\"),\"target_student_id\":pm.variables.replaceIn(\"{{payFull}}\"),\"month_start\":pm.variables.replaceIn(\"{{payMonth}}\"),\"schedule_confirmed\":true};p.confirmed_preview=JSON.parse(pm.variables.get(\"payQFull\"));pm.variables.set(\"payGenerationBody\",JSON.stringify(p));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&(b.status===\"CREATED\"&&b.obligation.student_id===get(\"payFull\")&&Number(b.obligation.amount)===Number(JSON.parse(get(\"payQFull\")).amount)&&b.obligation.eligible_days===2),\"Full obligation created\");put(\"payOFull\",b.obligation.id);put(\"payAmountFull\",Number(b.obligation.amount));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Repeat obligation request",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/generate_monthly_fee_obligation",
+        "body": {
+          "mode": "raw",
+          "raw": "{{payGenerationBody}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "const p={\"target_institute_id\":pm.variables.replaceIn(\"{{ownerAInstituteId}}\"),\"target_class_id\":pm.variables.replaceIn(\"{{payClass}}\"),\"target_student_id\":pm.variables.replaceIn(\"{{payHalf}}\"),\"month_start\":pm.variables.replaceIn(\"{{payMonth}}\"),\"schedule_confirmed\":false};p.confirmed_preview=null;pm.variables.set(\"payGenerationBody\",JSON.stringify(p));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&(b.status===\"EXISTING\"&&b.obligation.id===get(\"payOHalf\")&&Number(b.obligation.amount)===Number(get(\"payAmountHalf\"))),\"Idempotent replay\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "No eligibility creates no obligation",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/generate_monthly_fee_obligation",
+        "body": {
+          "mode": "raw",
+          "raw": "{{payGenerationBody}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "const p={\"target_institute_id\":pm.variables.replaceIn(\"{{ownerAInstituteId}}\"),\"target_class_id\":pm.variables.replaceIn(\"{{payClass}}\"),\"target_student_id\":pm.variables.replaceIn(\"{{payNone}}\"),\"month_start\":pm.variables.replaceIn(\"{{payMonth}}\"),\"schedule_confirmed\":true};p.confirmed_preview=JSON.parse(pm.variables.get(\"payQNone\"));pm.variables.set(\"payGenerationBody\",JSON.stringify(p));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&(b.status===\"NO_ELIGIBLE_DAYS\"&&b.obligation===null),\"No obligation for zero eligibility\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Fee list summary and first page",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/list_fee_obligations",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"from_month\": \"{{payMonth}}\",\n  \"to_month_exclusive\": \"{{payNext}}\",\n  \"target_class_id\": \"{{payClass}}\",\n  \"page_size\": 1\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&(b.balance_basis===\"GENERATED_OBLIGATIONS_ONLY\"&&b.payments_supported===false&&b.summary.obligation_count===2&&Number(b.summary.outstanding_total)===(Number(get(\"payAmountHalf\"))+Number(get(\"payAmountFull\")))&&b.items.length===1&&b.has_more===true&&!!b.next_cursor),\"Summary, first page and cursor\");put(\"payFirst\",b.items[0].id);put(\"payCursorDate\",b.next_cursor.after_due_date);put(\"payCursorId\",b.next_cursor.after_id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Second page with tied due date",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/list_fee_obligations",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"from_month\": \"{{payMonth}}\",\n  \"to_month_exclusive\": \"{{payNext}}\",\n  \"target_class_id\": \"{{payClass}}\",\n  \"page_size\": 1,\n  \"after_due_date\": \"{{payCursorDate}}\",\n  \"after_id\": \"{{payCursorId}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&(b.items.length===1&&b.items[0].id!==get(\"payFirst\")&&b.has_more===false&&b.next_cursor===null&&b.summary.obligation_count===2&&Number(b.summary.outstanding_total)===(Number(get(\"payAmountHalf\"))+Number(get(\"payAmountFull\")))),\"Second page no duplication and same total\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Student-specific balance",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/list_fee_obligations",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"from_month\": \"{{payMonth}}\",\n  \"to_month_exclusive\": \"{{payNext}}\",\n  \"target_class_id\": \"{{payClass}}\",\n  \"target_student_id\": \"{{payHalf}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&(b.items.length===1&&b.items[0].id===get(\"payOHalf\")&&Number(b.summary.outstanding_total)===Number(get(\"payAmountHalf\"))&&b.items[0].outstanding_amount===b.items[0].amount&&!Object.hasOwn(b.items[0],\"phone\")&&!Object.hasOwn(b.items[0],\"email\")),\"Student filter\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Upcoming fees",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/list_fee_obligations",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"from_month\": \"{{payMonth}}\",\n  \"to_month_exclusive\": \"{{payNext}}\",\n  \"target_class_id\": \"{{payClass}}\",\n  \"fee_filter\": \"UPCOMING\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&(b.summary.obligation_count===[Number(get(\"payAmountHalf\")),Number(get(\"payAmountFull\"))].filter(n=>n>0).length&&Number(b.summary.upcoming_total)===(Number(get(\"payAmountHalf\"))+Number(get(\"payAmountFull\")))),\"Upcoming positive obligations\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "No outstanding for no-coverage student",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/list_fee_obligations",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"from_month\": \"{{payMonth}}\",\n  \"to_month_exclusive\": \"{{payNext}}\",\n  \"target_class_id\": \"{{payClass}}\",\n  \"target_student_id\": \"{{payNone}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&(b.items.length===0&&b.summary.obligation_count===0&&Number(b.summary.outstanding_total)===0),\"Empty student balance\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject invalid page size",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/list_fee_obligations",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"from_month\": \"{{payMonth}}\",\n  \"to_month_exclusive\": \"{{payNext}}\",\n  \"target_class_id\": \"{{payClass}}\",\n  \"page_size\": 101\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code>=400&&pm.response.code<500&&b.code===\"22023\",\"Page bound enforced\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Foreign owner cannot read A fees",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenB}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/list_fee_obligations",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"from_month\": \"{{payMonth}}\",\n  \"to_month_exclusive\": \"{{payNext}}\",\n  \"target_class_id\": \"{{payClass}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code>=400&&pm.response.code<500&&b.code===\"42501\",\"Foreign institute denied\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Foreign class in B rejected",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenB}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/list_fee_obligations",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerBInstituteId}}\",\n  \"from_month\": \"{{payMonth}}\",\n  \"to_month_exclusive\": \"{{payNext}}\",\n  \"target_class_id\": \"{{payClass}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code>=400&&pm.response.code<500&&b.code===\"22023\",\"Foreign class denied\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Staff fee read follows payment permission",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenS}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/list_fee_obligations",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"from_month\": \"{{payMonth}}\",\n  \"to_month_exclusive\": \"{{payNext}}\",\n  \"target_class_id\": \"{{payClass}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "if(get(\"payStaffPayment\")===\"YES\"){ok(pm.response.code===200&&(b.summary.obligation_count===2&&Number(b.summary.outstanding_total)===(Number(get(\"payAmountHalf\"))+Number(get(\"payAmountFull\")))),\"Delegated payment read allowed\");}else{ok(pm.response.code>=400&&pm.response.code<500&&b.code===\"42501\",\"Restricted staff read denied\");}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Anonymous fee query denied",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/list_fee_obligations",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"from_month\": \"{{payMonth}}\",\n  \"to_month_exclusive\": \"{{payNext}}\",\n  \"target_class_id\": \"{{payClass}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok([401,403,404].includes(pm.response.code),\"Anonymous RPC rejected\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Close synthetic payEHalf",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/enrolment_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"WITHDRAW_ENROLMENT\",\n  \"payload\": {\n    \"enrolment_id\": \"{{payEHalf}}\",\n    \"end_date\": \"{{payD1}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&(typeof b.id===\"string\"&&b.operation===\"WITHDRAW_ENROLMENT\"),\"Close synthetic payEHalf\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Close synthetic payEFull",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/enrolment_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"WITHDRAW_ENROLMENT\",\n  \"payload\": {\n    \"enrolment_id\": \"{{payEFull}}\",\n    \"end_date\": \"{{payD1}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&(typeof b.id===\"string\"&&b.operation===\"WITHDRAW_ENROLMENT\"),\"Close synthetic payEFull\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Close synthetic payEFuture",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/enrolment_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"WITHDRAW_ENROLMENT\",\n  \"payload\": {\n    \"enrolment_id\": \"{{payEFuture}}\",\n    \"end_date\": \"{{payN1}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&(typeof b.id===\"string\"&&b.operation===\"WITHDRAW_ENROLMENT\"),\"Close synthetic payEFuture\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Cancel synthetic session D1",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/class_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"CANCEL_SESSION\",\n  \"payload\": {\n    \"class_id\": \"{{payClass}}\",\n    \"session_id\": \"{{paySessionD1}}\",\n    \"reason\": \"Synthetic PAY-02.5 cleanup\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&(typeof b.id===\"string\"&&b.operation===\"CANCEL_SESSION\"),\"Cancel synthetic session D1\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Cancel synthetic session D2",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/class_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"CANCEL_SESSION\",\n  \"payload\": {\n    \"class_id\": \"{{payClass}}\",\n    \"session_id\": \"{{paySessionD2}}\",\n    \"reason\": \"Synthetic PAY-02.5 cleanup\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&(typeof b.id===\"string\"&&b.operation===\"CANCEL_SESSION\"),\"Cancel synthetic session D2\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Cancel synthetic session N1",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/class_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"CANCEL_SESSION\",\n  \"payload\": {\n    \"class_id\": \"{{payClass}}\",\n    \"session_id\": \"{{paySessionN1}}\",\n    \"reason\": \"Synthetic PAY-02.5 cleanup\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&(typeof b.id===\"string\"&&b.operation===\"CANCEL_SESSION\"),\"Cancel synthetic session N1\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Cancel synthetic session N2",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/class_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"CANCEL_SESSION\",\n  \"payload\": {\n    \"class_id\": \"{{payClass}}\",\n    \"session_id\": \"{{paySessionN2}}\",\n    \"reason\": \"Synthetic PAY-02.5 cleanup\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&(typeof b.id===\"string\"&&b.operation===\"CANCEL_SESSION\"),\"Cancel synthetic session N2\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Archive synthetic fee class",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/class_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"ARCHIVE_CLASS\",\n  \"payload\": {\n    \"class_id\": \"{{payClass}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&(typeof b.id===\"string\"&&b.operation===\"ARCHIVE_CLASS\"),\"Archive synthetic fee class\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Archive Half synthetic student",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/student_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"ARCHIVE_STUDENT\",\n  \"payload\": {\n    \"student_id\": \"{{payHalf}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&(typeof b.id===\"string\"&&b.operation===\"ARCHIVE_STUDENT\"),\"Archive Half synthetic student\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Archive Full synthetic student",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/student_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"ARCHIVE_STUDENT\",\n  \"payload\": {\n    \"student_id\": \"{{payFull}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&(typeof b.id===\"string\"&&b.operation===\"ARCHIVE_STUDENT\"),\"Archive Full synthetic student\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Archive None synthetic student",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/student_operation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"operation\": \"ARCHIVE_STUDENT\",\n  \"payload\": {\n    \"student_id\": \"{{payNone}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&(typeof b.id===\"string\"&&b.operation===\"ARCHIVE_STUDENT\"),\"Archive None synthetic student\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Replay after schedule and enrolments changed",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/generate_monthly_fee_obligation",
+        "body": {
+          "mode": "raw",
+          "raw": "{{payGenerationBody}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "const p={\"target_institute_id\":pm.variables.replaceIn(\"{{ownerAInstituteId}}\"),\"target_class_id\":pm.variables.replaceIn(\"{{payClass}}\"),\"target_student_id\":pm.variables.replaceIn(\"{{payHalf}}\"),\"month_start\":pm.variables.replaceIn(\"{{payMonth}}\"),\"schedule_confirmed\":false};p.confirmed_preview=null;pm.variables.set(\"payGenerationBody\",JSON.stringify(p));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&(b.status===\"EXISTING\"&&b.obligation.id===get(\"payOHalf\")&&Number(b.obligation.amount)===Number(get(\"payAmountHalf\"))),\"Historical fee preserved\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Archived fixture obligations still readable",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/list_fee_obligations",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"from_month\": \"{{payMonth}}\",\n  \"to_month_exclusive\": \"{{payNext}}\",\n  \"target_class_id\": \"{{payClass}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&(b.summary.obligation_count===2&&Number(b.summary.outstanding_total)===(Number(get(\"payAmountHalf\"))+Number(get(\"payAmountFull\")))),\"Both immutable records retained\");put(\"payReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"payToken\"+k));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

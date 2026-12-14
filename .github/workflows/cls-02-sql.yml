@@ -74,7 +74,7 @@ jobs:
           psql_ci -1 < supabase/migrations/20261212102720_pay_02_monthly_fee_preview.sql
           psql_ci -1 < supabase/migrations/20261212103508_pay_02_fee_obligations.sql
           psql_ci -1 < supabase/migrations/20261214042932_pay_02_fee_generation.sql
-          psql_ci -1 < supabase/migrations/20261214043500_pay_02_outstanding_fees.sql
+          psql_ci -1 < supabase/migrations/20261214044528_pay_02_outstanding_fees.sql
       - name: Run rollback-only class operation assertions
         shell: bash
         env:

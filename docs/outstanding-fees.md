@@ -1,6 +1,6 @@
 # PAY-02.4 — Outstanding fee query API
 
-Candidate, not deployed. Read-only projection of generated immutable fee obligations, before PAY-03 payment allocation. No payments, receipts, obligation generation, financial mutations or balance adjustments.
+Deployed to development. Read-only projection of generated immutable fee obligations, before PAY-03 payment allocation. No payments, receipts, obligation generation, financial mutations or balance adjustments.
 
 ## API
 
@@ -24,4 +24,8 @@ Outstanding amounts equal generated obligation amounts because the payment ledge
 
 ## Testing and rollout
 
-Rollback-only SQL tests cover owner and delegated staff, separate tenants, revocation, foreign IDs, all due status categories, summary totals, filtering, empty results, tied-date pagination, invalid limits/cursors and anonymous grants. Synthetic trusted inserts test query projections, not generation. CI pending; hosted JWT/Postman and performance testing not yet run. Review before deploying to development and reconcile the actual migration version. No production change. Next PAY-02.5 integrated Postman acceptance and then PAY-03 allocation.
+Rollback-only SQL tests cover owner and delegated staff, separate tenants, revocation, foreign IDs, all due status categories, summary totals, filtering, empty results, tied-date pagination, invalid limits/cursors and anonymous grants. Synthetic trusted inserts test query projections, not generation. Pre-merge and post-merge CI passed; hosted JWT/Postman and performance testing not yet run. Review before deploying to development and reconcile the actual migration version. No production change. Next PAY-02.5 integrated Postman acceptance and then PAY-03 allocation.
+
+## Verified development deployment — 2026-12-14
+
+PR #48 merged at 88111f83e626b48e87f7e02daec040c50395b082. Post-merge SQL regression 49214075851 and repository checks 49214075848 succeeded. Applied the exact tested blob 85c945b909641a5cd284bdcae2d17cc77471d57b as 20261214044528_pay_02_outstanding_fees; filename reconciled without SQL changes. Verified authenticated execute, public invoker mode, no anonymous execute, and unchanged counts (0 fee obligations, 12 enrolments, 270 audit events) across deployment. Security advisor findings unchanged. No production deployment or financial writes.
