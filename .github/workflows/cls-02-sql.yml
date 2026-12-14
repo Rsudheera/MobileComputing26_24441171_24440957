@@ -470,6 +470,21 @@ jobs:
         run: |
           set -euo pipefail
           docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci < supabase/tests/msg-01-template-rendering.sql
+      - name: Apply MSG notification event storage
+        shell: bash
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci -1 < supabase/migrations/20261214144631_msg_02_notification_event_storage.sql
+      - name: Run MSG notification event storage regression
+        shell: bash
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci < supabase/tests/msg-02-notification-event-storage.sql
+          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci -c "do \$\$ begin if exists(select 1 from app_private.notification_events) or exists(select 1 from app_private.notification_deliveries) then raise exception 'MSG fixtures persisted'; end if; end \$\$;"
       - name: Verify rollback and least-privilege grants
         shell: bash
         env:
