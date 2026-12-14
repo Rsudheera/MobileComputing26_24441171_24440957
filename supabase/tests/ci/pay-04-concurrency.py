@@ -196,6 +196,7 @@ def main():
             return result_a, result_b
 
         k = key()
+        first_key = k
         a, b = race("identical_key", owner([oa], k, 1200), owner([oa], k, 1200))
         check(b["status"] == "EXISTING" and b["transaction"] == a["transaction"]
               and b["allocations"] == a["allocations"], "Concurrent replay changed payment")
@@ -231,9 +232,46 @@ def main():
         check(finish(a)["status"] == "CREATED", "First tenant payment failed")
         print("PASS: independent_tenants", flush=True)
 
-        a, b = race("disjoint_same_tenant", owner([june], key(), 2000),
-                    staff([oa3], key(), 2000, data["sa2"]))
+        def deny_after_wait(label, waiter_args, invalidate_sql, restore_sql):
+            # Hold institute A with an existing payment replay (no new financial row).
+            # Invalidate the waiting staff's auth state only after observing blocking.
+            name_a, name_b = "pay04_" + label + "_a", "pay04_" + label + "_b"
+            a = start(name_a, *owner([oa], first_key, 1200))
+            ready(name_a, a)
+            b = start(name_b, *waiter_args)
+            blocked(name_a, name_b, a, b)
+            query(invalidate_sql)
+            release(a)
+            check(finish(a)["status"] == "EXISTING", "Holder replay changed")
+            finish(b, ("42501", "Active session required"))
+            query(restore_sql)
+            print("PASS:", label, flush=True)
+
+        session_id = uid(data["ss"])
+        staff_id = uid(data["staff"])
+        remove_session = f"delete from auth.sessions where id={session_id};"
+        restore_session = f"insert into auth.sessions(id,user_id) values({session_id},{staff_id});"
+        candidate = key()
+        pending = staff([oa3], candidate, 2000, data["sa2"])
+        deny_after_wait("revoked_while_waiting", pending, remove_session, restore_session)
+        # Set expiry after the wait begins. now() would still reflect the earlier
+        # transaction start; clock_timestamp() must reject the newly expired session.
+        deny_after_wait("expired_while_waiting", pending,
+                        f"update auth.sessions set not_after=clock_timestamp() where id={session_id};",
+                        f"update auth.sessions set not_after=null where id={session_id};")
+        deny_after_wait("banned_while_waiting", pending,
+                        f"update auth.users set banned_until=clock_timestamp()+interval '1 hour' where id={staff_id};",
+                        f"update auth.users set banned_until=null where id={staff_id};")
+        check(query(f"select count(*) from public.payment_transactions where idempotency_key={uid(candidate)};") == "0",
+              "Denied waiters created payment headers")
+        check(query(f"select count(*) from public.payment_allocations where obligation_id={uid(oa3)};") == "0",
+              "Denied waiters consumed unpaid obligation")
+
+        a, b = race("disjoint_same_tenant", owner([june], key(), 2000), pending)
         check(b["status"] == "CREATED", "Distinct obligations should settle")
+        # A committed receipt cannot be returned to a revoked session either.
+        deny_after_wait("revoked_replay_while_waiting", pending, remove_session, restore_session)
+
 
         totals = json.loads(query("""
           select jsonb_build_object(
