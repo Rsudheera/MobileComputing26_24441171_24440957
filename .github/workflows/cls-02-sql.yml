@@ -674,6 +674,23 @@ jobs:
           set -euo pipefail
           python3 -m py_compile supabase/tests/ci/card-03-concurrency.py
           python3 supabase/tests/ci/card-03-concurrency.py
+      - name: Apply PAY automatic payment confirmation capture
+        shell: bash
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci -1 < supabase/migrations/20261214172000_pay_05_payment_notification_capture.sql
+      - name: Run PAY payment confirmation integration regression
+        shell: bash
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          fixture=supabase/tests/pay-03-cash-payment-api.sql
+          grep -q '^set local role authenticated;$' "$fixture"
+          { sed '/^set local role authenticated;$/,$d' "$fixture"; cat supabase/tests/pay-05-payment-notification-capture.sql; } | docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci
+          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci -c "do \$\$ begin if exists(select 1 from public.payment_transactions) or exists(select 1 from public.payment_allocations) or exists(select 1 from app_private.notification_events) or exists(select 1 from app_private.notification_deliveries) or exists(select 1 from app_private.notification_queue_events) or exists(select 1 from app_private.notification_dispatch_attempts) or exists(select 1 from app_private.notification_dispatch_outcomes) or exists(select 1 from app_private.notification_simulator_runs) then raise exception 'PAY confirmation fixtures persisted'; end if; end \$\$;"
       - name: Run independent-session payment concurrency regression
         shell: bash
         env:
