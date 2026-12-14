@@ -49,7 +49,9 @@ def uid(value):
     return sqlstr(str(uuid.UUID(str(value)))) + "::uuid"
 
 
-def start(name, actor, session, institute, student, obligations, key, amount):
+def start(name, actor, session, institute, student, obligations, key, amount,
+          operation='record_cash_payment'):
+    check(operation in ("record_cash_payment", "recover_cash_payment"), "Invalid fixture RPC")
     # Claims are CI fixture values, never user credentials. All RPCs execute
     # under authenticated, not the connection's administrative bootstrap role.
     claims = json.dumps({
@@ -66,7 +68,7 @@ def start(name, actor, session, institute, student, obligations, key, amount):
         "set local role authenticated;\n"
         f"set local request.jwt.claim.sub={sqlstr(actor)};\n"
         f"set local request.jwt.claims={sqlstr(claims)};\n"
-        f"select public.record_cash_payment({uid(institute)},{uid(student)},"
+        f"select public.{operation}({uid(institute)},{uid(student)},"
         f"{ids},{uid(key)},{amount},'PAY04 concurrency fixture')::text;\n"
         "select 'PAY04_READY';\n"
     )
@@ -200,6 +202,41 @@ def main():
         a, b = race("identical_key", owner([oa], k, 1200), owner([oa], k, 1200))
         check(b["status"] == "EXISTING" and b["transaction"] == a["transaction"]
               and b["allocations"] == a["allocations"], "Concurrent replay changed payment")
+
+        # Simulate response loss after a real commit: recover from a separate
+        # authenticated connection, without recording again.
+        reader = start("pay04_recover_committed", *owner([oa], first_key, 1200),
+                       operation="recover_cash_payment")
+        ready("pay04_recover_committed", reader)
+        release(reader)
+        recovered = finish(reader)
+        check(recovered["status"] == "COMMITTED" and recovered["transaction"] == a["transaction"]
+              and recovered["allocations"] == a["allocations"], "Committed recovery changed receipt")
+        # Recovery waits behind an in-flight writer, then sees its committed
+        # outcome or absence after rollback. The rollback leaves oa2 payable.
+        request = key()
+        wname = "pay04_recovery_writer"
+        rname = "pay04_recovery_reader"
+        writer = start(wname, *owner([oa2], request, 2000))
+        ready(wname, writer)
+        reader = start(rname, *owner([oa2], request, 2000),
+                       operation="recover_cash_payment")
+        blocked(wname, rname, writer, reader)
+        # Roll back the test writer so established fixture totals are unchanged.
+        release(writer, "rollback")
+        finish(writer)
+        release(reader)
+        check(finish(reader)["status"] == "NOT_FOUND", "Rolled-back recovery found payment")
+        holder = start("pay04_recovery_holder", *owner([oa], first_key, 1200))
+        ready("pay04_recovery_holder", holder)
+        reader = start("pay04_recovery_waiter", *owner([oa], first_key, 1200),
+                       operation="recover_cash_payment")
+        blocked("pay04_recovery_holder", "pay04_recovery_waiter", holder, reader)
+        release(holder)
+        finish(holder)
+        release(reader)
+        check(finish(reader) == recovered, "Recovery after lock wait changed result")
+        print("PASS: independent-session payment recovery", flush=True)
 
         k = key()
         race("conflicting_key", owner([oa2], k, 2000),
