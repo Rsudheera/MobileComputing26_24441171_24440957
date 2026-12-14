@@ -33,8 +33,12 @@ The Python standard-library runner supabase/tests/ci/pay-04-concurrency.py execu
 | Same institute, different obligations | Both commit after serialization |
 | Final reconciliation | 8 headers, 8 allocations, LKR 22200 cash and allocated, no unpaid positive fixture or audit/total mismatch |
 
-The fixture contains eight positive obligations plus one zero-fee obligation; only the positive obligations are settled. These are ephemeral SQL fixtures, not real cash. All cases run in one disposable clone; the original baseline remains unchanged. A bounded wait and statement/lock timeout make unexpected contention fail the job rather than hang. The script is wired after existing postconditions; Python compilation and actual execution occur in CI. At authoring time the new tests are not yet run.
+The fixture contains eight positive obligations plus one zero-fee obligation; only the positive obligations are settled. These are ephemeral SQL fixtures, not real cash. All cases run in one disposable clone; the original baseline remains unchanged. A bounded wait and statement/lock timeout make unexpected contention fail the job rather than hang. The script is wired after existing postconditions; Python compilation and actual execution occur in CI. PR #59 merged at 6a2474f15e02bfe5a4168cb84689878db29516e9. Pre-merge SQL/repository CI 49227661032 / 49227660938 and post-merge 49227946219 / 49227946237 all succeeded.
 
 ## Next gates
 
 After successful CI, PAY-04.3 addresses demonstrated retry/authorization gaps and post-wait session checks; PAY-04.4 defines safe ambiguous-outcome recovery for the mobile app, including persisted intent UUID and exact payload, same actor/session reauthorization, no blind new key, and reconciliation via receipt/history. PAY-04.5/04.6 integration verification and handoff follow. Hosted concurrent HTTP, scale testing, device acceptance, offline writes and production release remain pending. Existing PAY-03 security advisor findings remain open. No hosted migration, financial write or external tracker change in this PR.
+
+## PAY-04.3 successor — post-lock authorization
+
+The [authorization hardening](payment-post-lock-authorization.md) candidate addresses the session timing review finding and extends the independent-session regression suite. Existing request/obligation uniqueness and institute locking remain unchanged. New tests await CI.
