@@ -30,17 +30,34 @@ begin
   if p->>'status' is distinct from 'EXISTING' or p->'summary'->>'queued_count' is distinct from '1' then raise exception 'Replay changed snapshot'; end if;
   raise sqlstate 'PZ001';
  exception when sqlstate 'PZ001' then null; end;
+ -- The contact guard must reject changes while a designated selection is active.
  begin
   update public.guardians set phone_e164='+94700000003' where id=gid;
+  raise exception 'Active recipient contact change accepted';
+ exception when invalid_parameter_value then
+  if sqlerrm is distinct from 'Revoke active recipient selections before guardian contact change or archive' then raise; end if;
+ end;
+ if app_private.notification_reservation_failure(i,did) is not null then raise exception 'Rejected phone change altered valid delivery'; end if;
+ begin
+  update public.student_notification_recipients set active=false,permission_status='REVOKED',updated_at=clock_timestamp()
+  where institute_id=i and guardian_id=gid and active;
+  update public.guardians set phone_e164='+94700000003' where id=gid;
+  if not exists(select 1 from public.guardians where id=gid and phone_e164='+94700000003') then raise exception 'Guardian contact not changed after revocation'; end if;
   if app_private.notification_reservation_failure(i,did) is distinct from 'RECIPIENT_CHANGED' then raise exception 'Changed guardian phone not fenced'; end if;
   raise sqlstate 'PZ001';
  exception when sqlstate 'PZ001' then null; end;
+ -- Respect the supported unlink sequence (revoke before unlink).
  begin
-  update public.student_guardians set active=false where institute_id=i and student_id=s and guardian_id=gid;
+  update public.student_notification_recipients set active=false,permission_status='REVOKED',updated_at=clock_timestamp()
+  where institute_id=i and student_id=s and guardian_id=gid and active;
+  update public.student_guardians set active=false,is_primary=false,updated_at=clock_timestamp()
+  where institute_id=i and student_id=s and guardian_id=gid;
+  if not exists(select 1 from public.student_guardians where institute_id=i and student_id=s and guardian_id=gid and not active) then raise exception 'Guardian relationship not unlinked after revocation'; end if;
   if app_private.notification_reservation_failure(i,did) is distinct from 'RECIPIENT_CHANGED' then raise exception 'Unlinked guardian not fenced'; end if;
   raise sqlstate 'PZ001';
  exception when sqlstate 'PZ001' then null; end;
- if (select to_jsonb(d) from app_private.notification_deliveries d where id=did) is distinct from baseline
+ if app_private.notification_reservation_failure(i,did) is not null
+ or (select to_jsonb(d) from app_private.notification_deliveries d where id=did) is distinct from baseline
  or (select count(*) from app_private.notification_events where event_type='ATTENDANCE_PRESENT')<>2
  or exists(select 1 from app_private.notification_dispatch_attempts) then raise exception 'Evidence or attempts changed'; end if;
 end $$;
