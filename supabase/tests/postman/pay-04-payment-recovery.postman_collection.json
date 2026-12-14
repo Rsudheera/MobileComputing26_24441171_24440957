@@ -1386,10 +1386,6 @@
             "value": "{{publishableKey}}"
           },
           {
-            "key": "Authorization",
-            "value": "Bearer invalid-pay04-fixture-token"
-          },
-          {
             "key": "Content-Type",
             "value": "application/json"
           }
@@ -1412,7 +1408,10 @@
             "type": "text/javascript",
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const intents=JSON.parse(pm.variables.get(\"p4Intents\"));const p=JSON.parse(JSON.stringify(intents.find(p=>p.obligation_ids.length===2)));pm.variables.set(\"p4Body\",JSON.stringify(p));"
+              "const intents=JSON.parse(pm.variables.get(\"p4Intents\"));const p=JSON.parse(JSON.stringify(intents.find(p=>p.obligation_ids.length===2)));pm.variables.set(\"p4Body\",JSON.stringify(p));",
+              "// Deliberately malformed token; generated only at runtime to avoid secret detection during import.",
+              "const invalidToken = [\"invalid\", \"pay04\", pm.variables.replaceIn(\"{{$guid}}\")].join(\"-\");",
+              "pm.request.headers.upsert({key:\"Authorization\",value:\"Bearer \"+invalidToken});"
             ]
           }
         },
