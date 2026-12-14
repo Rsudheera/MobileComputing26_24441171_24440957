@@ -77,7 +77,7 @@ begin
  select x.* into sess from public.sessions x where x.institute_id=i and x.id=h.session_id;
  select timezone into tz from public.institutes where id=i;
  if h.id is null or sess.id is null or exists(select 1 from public.session_change_history x
- where x.institute_id=i and x.session_id=h.session_id and (x.changed_at,x.id)>(h.changed_at,h.id))
+ where x.institute_id=i and x.session_id=h.session_id and x.id<>h.id and x.changed_at>=h.changed_at)
  or not exists(select 1 from public.enrolments x where x.institute_id=i and x.student_id=d.student_id and x.class_id=sess.class_id
  and x.start_date<=(h.old_starts_at at time zone tz)::date and (x.end_date is null or x.end_date>(h.old_starts_at at time zone tz)::date))
  then return 'SOURCE_CHANGED'; end if;
