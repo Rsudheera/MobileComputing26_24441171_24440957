@@ -344,6 +344,20 @@ jobs:
         run: |
           set -euo pipefail
           docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci < supabase/tests/card-03-session-validation.sql
+      - name: Apply attendance foundation
+        shell: bash
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci -1 < supabase/migrations/20261214104500_att_02_attendance_foundation.sql
+      - name: Run attendance foundation regression
+        shell: bash
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci < supabase/tests/att-02-attendance-foundation.sql
       - name: Verify rollback and least-privilege grants
         shell: bash
         env:
