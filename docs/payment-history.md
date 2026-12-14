@@ -1,6 +1,6 @@
 # PAY-03.6 — Payment history and receipt references
 
-Candidate only; not deployed. Two read-only RPCs for authorized institute owners and delegated PAYMENT_RECORD staff. Live session and tenant checks use the established lock_people_actor helper. Public wrappers are SECURITY INVOKER; privileged query helpers live in app_private with explicit tenant scope. No additional direct table grants, payment writes, notifications, or receipt files.
+Deployed to development. Two read-only RPCs for authorized institute owners and delegated PAYMENT_RECORD staff. Live session and tenant checks use the established lock_people_actor helper. Public wrappers are SECURITY INVOKER; privileged query helpers live in app_private with explicit tenant scope. No additional direct table grants, payment writes, notifications, or receipt files.
 
 ## Transaction history
 
@@ -28,4 +28,8 @@ Or pass target_receipt_number instead of target_transaction_id (exactly one). Re
 
 Use current tenant/session context, show loading/empty/error states, and discard stale responses on tenant changes. A failed or uncertain payment should be reconciled via original request replay or authorized history; do not automatically issue a new key. Display cash collected totals separately from billing period balances. Avoid sharing receipt details with unauthorized users. Receipt rendering/delivery belongs to PAY-05 or downstream work.
 
-Rollback-only SQL regression records synthetic cash with real RPCs; exercises empty results, owner/delegated collectors, one transaction with two allocations, exact receipt lookup and normalization, date bounds, same-timestamp cursor, full-scope totals, tenant separation, restricted/revoked access, malformed identifiers, archived student history and unchanged ledger/audit counts across reads. CI execution pending; hosted Postman acceptance and concurrent stress remain pending. No production change. Next PAY-03.7 integrated Postman collection and PAY-03.8 verification/handoff. Do not release real cash collection until acceptance and PAY-04 concurrency/retry gates.
+Rollback-only SQL regression records synthetic cash with real RPCs; exercises empty results, owner/delegated collectors, one transaction with two allocations, exact receipt lookup and normalization, date bounds, same-timestamp cursor, full-scope totals, tenant separation, restricted/revoked access, malformed identifiers, archived student history and unchanged ledger/audit counts across reads. Pre-merge and post-merge CI passed; hosted Postman acceptance and concurrent stress remain pending. No production change. Next PAY-03.7 integrated Postman collection and PAY-03.8 verification/handoff. Do not release real cash collection until acceptance and PAY-04 concurrency/retry gates.
+
+## Verified development deployment — 2026-12-14
+
+PR #56 merged at fa05490609370d4b835643494ab4fa97316aedc1. Both pre-merge and post-merge CI passed (post-merge 49223178238 / 49223178288). Exact reviewed blob c500e970c13bb900f41e642631d8e10ce0103687 applied as 20261214055851_pay_03_payment_history; filename reconciled unchanged. Verified authenticated execute and no anonymous execute for both history and receipt RPCs. Zero transactions and allocations; two unchanged synthetic obligations and 297 unchanged audit records across deployment. Existing advisor findings unchanged: 20 authenticated GraphQL discoverable tables, private registration no-policy info, leaked-password protection disabled. No production changes or cash recording during deployment.
