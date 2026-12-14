@@ -1,6 +1,6 @@
 # PAY-03.2 — Full-settlement payment allocations
 
-Candidate only; not deployed. Extends the immutable cash transaction header from PAY-03.1 with the itemized linkage to fee obligations. No cash recording RPC or settlement UI yet.
+Deployed to development (allocation schema only). Extends the immutable cash transaction header from PAY-03.1 with the itemized linkage to fee obligations. No cash recording RPC or settlement UI yet.
 
 | Field | Contract |
 |---|---|
@@ -24,3 +24,7 @@ PAY-03.3 must authenticate live session and PAYMENT_RECORD via lock_people_actor
 ## Verification
 
 Rollback-only regression tests exercise two full allocations on one header, foreign tenant/student IDs, invalid and zero amounts, duplicate settlement, partial allocation, deferred missing/under/over totals, atomic rollback, immutability, owner and staff RLS, restricted/revoked access and grants. Deferred checks are forced using SET CONSTRAINTS ALL IMMEDIATE within isolated tests, then rollback; actual HTTP atomic commit and concurrent stress remain pending. The CI sequence applies the allocation migration after the prior header-only regression, so that historical schema-only fixtures do not violate the new allocation constraints. Allocation regression and existing postconditions run after it. No candidate deployment until review/CI, reconcile actual hosted migration version. No actual payment writes or production changes.
+
+## Verified deployment — 2026-12-14
+
+PR #52 merged at 448faf63fb9c2fc6aefeb28600997e68bccb33ff. Pre-merge and post-merge SQL and repository CI passed (post-merge 49219290719 / 49219290623). Exact tested blob 16e1db28336921a81885e59f3836929b7f47c3ba applied as 20261214052913_pay_03_payment_allocations; filename reconciled unchanged. Verified RLS, no anon SELECT or authenticated INSERT, both deferred total checks enabled, zero transactions and allocations, two unchanged synthetic obligations and 297 unchanged audits. Security advisor reports authenticated GraphQL discoverability for 20 tables, private registration no-policy info and leaked-password protection warning. No production or financial writes.
