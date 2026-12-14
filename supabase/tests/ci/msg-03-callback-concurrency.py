@@ -223,6 +223,30 @@ def main():
               and int(query("select count(*) from app_private.notification_queue_events;")) == n + 1,
               "Worker rollback prevented safe recovery or duplicated reservation")
         print("PASS: worker skips busy tenant, independent tenant proceeds, rollback recovery", flush=True)
+        # Two due institutes, same lock ordering as the worker and config.
+        # A concurrent tick skips the held tenant and handles the other one.
+        config = "app_private.configure_notification_simulation_schedule"
+        rpc(f"{config}({uid(d['ia'])},true,60)")
+        rpc(f"{config}({uid(other)},true,60)")
+        tick = "app_private.run_notification_simulation_scheduler_tick()"
+        first = start("scheduler_first", tick)
+        ready("scheduler_first", first)
+        second = rpc(tick)
+        check(second["status"] == "NO_WORK" and second["institute_id"] == other
+              and second["run_count"] == 1, "Scheduler did not skip the busy tenant")
+        release(first, "rollback")
+        rolled = finish(first)
+        check(rolled["institute_id"] == d["ia"] and rolled["run_count"] == 1,
+              "First scheduled institute mismatch")
+        recovered = rpc(tick)
+        check(recovered["institute_id"] == d["ia"] and recovered["status"] == rolled["status"]
+              and recovered["delivery_id"] == rolled["delivery_id"] and recovered["run_count"] == 1,
+              "Rolled-back scheduler state or work was not recovered")
+        check(rpc(tick)["status"] == "NO_DUE"
+              and query("select sum(run_count) from app_private.notification_simulation_schedules;") == "2",
+              "Scheduler repeated a poll before due time")
+        print("PASS: scheduler tenant contention, rollback recovery and cadence", flush=True)
+
 
     finally:
         for process in PROCESSES:
@@ -231,7 +255,8 @@ def main():
                 process.communicate(timeout=5)
         query("drop database msgcallback_ci with (force);", "postgres")
     for table in ("app_private.notification_simulator_runs", "app_private.notification_simulator_callbacks",
-                  "app_private.notification_dispatch_attempts", "app_private.notification_events"):
+                  "app_private.notification_dispatch_attempts", "app_private.notification_events",
+                  "app_private.notification_simulation_schedules"):
         check(query("select count(*) from " + table + ";", "cls02_ci") == "0", "Baseline changed")
 
 
