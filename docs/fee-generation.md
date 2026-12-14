@@ -1,6 +1,6 @@
 # PAY-02.3 — Confirmed monthly fee generation
 
-Candidate, not deployed. This is a server-calculated, explicitly owner-confirmed operation for one student/class/current institute-local billing month. No batch or scheduled generation, payment collection or obligation changes. Staff with PAYMENT_RECORD may preview/read but may not issue obligations. This restriction is a conservative design decision pending any delegated-issuance policy.
+Deployed to development. This is a server-calculated, explicitly owner-confirmed operation for one student/class/current institute-local billing month. No batch or scheduled generation, payment collection or obligation changes. Staff with PAYMENT_RECORD may preview/read but may not issue obligations. This restriction is a conservative design decision pending any delegated-issuance policy.
 
 ## API
 
@@ -16,4 +16,8 @@ Only one fee version may cover all scheduled dates in the month; if mixed/missin
 
 ## Tests
 
-Rollback-only SQL tests cover custom 75% and full rate, tampered quote, missing confirmation, duplicate replay, no eligibility, no schedule, mixed version, early due date, future month, foreign tenant/class, owner-only generation, payment staff read, audit count and anonymous grants. CI only; hosted JWT/Postman and parallel stress testing pending. Review and merge before development deployment; reconcile actual migration version. No automatic production changes. Next PAY-02.4 balance queries and then integrated HTTP tests.
+Rollback-only SQL tests cover custom 75% and full rate, tampered quote, missing confirmation, duplicate replay, no eligibility, no schedule, mixed version, early due date, future month, foreign tenant/class, owner-only generation, payment staff read, audit count and anonymous grants. Isolated CI passed; hosted JWT/Postman and parallel stress testing pending. Review and merge before development deployment; reconcile actual migration version. No automatic production changes. Next PAY-02.4 balance queries and then integrated HTTP tests.
+
+## Verified deployment — 2026-12-14
+
+PR #40 merged at cc1622b48e0b2b4b17bc1ec60ada936444852d31. Both post-merge CI runs 49212036721 and 49212036722 passed. Applied exact reviewed blob 8210dfdb2292f50bcb9421289fa960d58200e854 as 20261214042932_pay_02_fee_generation; filename reconciled unchanged. Verified public invoker/private definer security modes, authenticated execute and no anonymous execute. Zero obligations and unchanged 12 enrolments and 270 audits across deployment. Existing security advisor findings remain: authenticated GraphQL discoverability for 18 tables (RLS remains active), private registration table no-policy info and leaked password protection warning. No hosted financial writes or production change.
