@@ -12,3 +12,7 @@ Canonical documents remain in the shared project Drive; avoid copying sensitive 
 - [Project tracker](https://docs.google.com/spreadsheets/d/1jdEqucUWwzSWWYznVLcc9CPwZGUI4Avv0QSd-wfI1Ws/edit)
 
 Design completion does not imply all team approvals or implementation tests are complete.
+
+## Current payment integration handoff
+
+- [PAY-05.3 — Backend closure and Flutter integration](payment-receipt-frontend-handoff.md)
