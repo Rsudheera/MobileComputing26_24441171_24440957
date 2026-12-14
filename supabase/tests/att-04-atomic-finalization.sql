@@ -136,13 +136,16 @@ do $$
 declare ia uuid:=current_setting('attclose.ia')::uuid; ca uuid:=current_setting('attclose.class')::uuid;
  ma uuid:=current_setting('attclose.ma')::uuid; sa uuid:=current_setting('attclose.sa')::uuid;
  sa2 uuid:=current_setting('attclose.sa2')::uuid; s3 uuid:=current_setting('attclose.s3')::uuid;
- sid uuid:=current_setting('attclose.past_session')::uuid; m date; n date;
+ sid uuid:=current_setting('attclose.past_session')::uuid; m date; n date; paid_o uuid;
 begin
  select date_trunc('month',session_date)::date into m from public.sessions where id=sid;
  n:=(m+interval '1 month')::date;
  insert into public.enrolments(institute_id,student_id,class_id,start_date,end_date,created_by_membership_id)
  values(ia,sa,ca,m,n,ma),(ia,sa2,ca,m,n,ma),(ia,s3,ca,m,n,ma);
-end $$;
+ insert into public.fee_obligations(institute_id,class_id,student_id,period_start,period_end,fee_setting_id,policy_id,policy_source,reduced_fee_enabled,eligibility_threshold,reduced_fee_percent,scheduled_dates,eligible_dates,scheduled_days,eligible_days,rate_percent,base_amount,amount,due_date,created_by_membership_id)
+ select institute_id,class_id,sa,period_start,period_end,fee_setting_id,policy_id,policy_source,reduced_fee_enabled,eligibility_threshold,reduced_fee_percent,scheduled_dates,eligible_dates,scheduled_days,eligible_days,rate_percent,base_amount,amount,due_date,created_by_membership_id from public.fee_obligations where id=current_setting('attclose.past_o')::uuid returning id into paid_o;
+ perform set_config('attclose.paid_past_o',paid_o::text,true);
+end $;
 set local role authenticated;
 do $$
 declare ia uuid:=current_setting('attclose.ia')::uuid; ib uuid:=current_setting('attclose.ib')::uuid;
@@ -169,6 +172,8 @@ begin
  begin perform public.preview_session_finalization(ib,ca,sid); raise exception 'Cross tenant preview allowed'; exception when insufficient_privilege then null; end;
  begin perform public.finalize_session_attendance(ia,ca,sid,p->>'confirmation_token',false); raise exception 'Unconfirmed closure allowed'; exception when invalid_parameter_value then null; end;
  begin perform public.finalize_session_attendance(ia,ca,sid,null,true); raise exception 'Missing preview accepted'; exception when invalid_parameter_value then null; end;
+ p:=public.record_cash_payment(ia,current_setting('attclose.sa')::uuid,array[current_setting('attclose.paid_past_o')::uuid],gen_random_uuid(),2000);
+ if p->>'status'<>'CREATED' then raise exception 'Historical payment fixture failed'; end if;
  -- Separate real QR write proves unrelated attendance/audit are preserved.
  p:=public.record_cash_payment(ia,current_setting('attclose.sa')::uuid,array[current_setting('attclose.today_o1')::uuid],gen_random_uuid(),2000);
  if p->>'status'<>'CREATED' then raise exception 'Payment fixture failed'; end if;
@@ -178,6 +183,21 @@ begin
  perform set_config('attclose.present',(r->'attendance')::text,true);
 end $$;
 reset role;
+-- Privileged CI-only historical Present fixture, with real settled
+-- obligation and the existing storage guard. No production backdating API.
+do $$
+declare ia uuid:=current_setting('attclose.ia')::uuid; ca uuid:=current_setting('attclose.class')::uuid;
+ sid uuid:=current_setting('attclose.past_session')::uuid; sa uuid:=current_setting('attclose.sa')::uuid;
+ ma uuid:=current_setting('attclose.ma')::uuid; a app_private.attendance_records%rowtype; eid uuid;
+begin
+ select e.id into eid from public.enrolments e join public.sessions s on s.id=sid
+ where e.institute_id=ia and e.class_id=ca and e.student_id=sa and e.start_date<=s.session_date and (e.end_date is null or e.end_date>s.session_date);
+ insert into app_private.attendance_records(institute_id,class_id,session_id,student_id,enrolment_id,obligation_id,method,recorded_by_membership_id)
+ values(ia,ca,sid,sa,eid,current_setting('attclose.paid_past_o')::uuid,'MANUAL_ROSTER',ma) returning * into a;
+ insert into public.audit_events(institute_id,actor_membership_id,action,entity_type,entity_id,before_data,after_data)
+ values(ia,ma,'RECORD_MANUAL_ATTENDANCE','attendance_records',a.id,null,to_jsonb(a)||jsonb_build_object('manual_reason','CARD_NOT_ISSUED'));
+ perform set_config('attclose.historical_present',to_jsonb(a)::text,true);
+end $$;
 -- Change the exact roster between preview and confirmation. Keep three
 -- students but alter one reviewed directory name to prove count alone is insufficient.
 update public.students set full_name='Synthetic Revised Name' where id=current_setting('attclose.s3')::uuid;
@@ -207,7 +227,7 @@ do $$ begin
 end $$;
 reset role;
 do $$ begin
- if exists(select 1 from app_private.session_finalizations) or (select count(*) from app_private.attendance_records)<>1
+ if exists(select 1 from app_private.session_finalizations) or (select count(*) from app_private.attendance_records)<>2
  or exists(select 1 from public.sessions where id=current_setting('attclose.past_session')::uuid and finalised_at is not null)
  or exists(select 1 from public.audit_events where action='RECORD_ABSENCE') then raise exception 'Failed finalization leaked records'; end if;
 end $$;
@@ -219,13 +239,13 @@ declare ia uuid:=current_setting('attclose.ia')::uuid; ca uuid:=current_setting(
 begin
  r:=public.finalize_session_attendance(ia,ca,sid,current_setting('attclose.token'),true);
  if r->>'status'<>'FINALIZED' or r->'created' is distinct from 'true'::jsonb or r->'finalized' is distinct from 'true'::jsonb
- or r->'summary'->>'absent_count'<>'3' or r->'summary'->>'present_count'<>'0' or r->'summary'->>'not_marked_count'<>'0'
+ or r->'summary'->>'absent_count'<>'2' or r->'summary'->>'present_count'<>'1' or r->'summary'->>'not_marked_count'<>'0'
  or r->>'finalised_by_membership_id' is null then raise exception 'Finalization result incorrect'; end if;
  replay:=public.finalize_session_attendance(ia,ca,sid,current_setting('attclose.token'),true);
  if replay is distinct from (r||jsonb_build_object('status','ALREADY_FINALIZED','created',false)) then raise exception 'Replay changed closure'; end if;
  if public.preview_session_finalization(ia,ca,sid) is distinct from replay then raise exception 'Closed preview mismatch'; end if;
  r:=public.get_session_attendance_register(ia,ca,sid);
- if r->'roster_frozen' is distinct from 'true'::jsonb or r->'summary'->>'absent_count'<>'3'
+ if r->'roster_frozen' is distinct from 'true'::jsonb or r->'summary'->>'absent_count'<>'2'
  or r->'summary'->>'not_marked_count'<>'0' or r->'summary'->>'date_eligible_count'<>'3' or r->'items'->1->>'payment_status'<>'UNPAID' then raise exception 'Closed register mismatch'; end if;
 end $$;
 reset role;
@@ -249,17 +269,18 @@ set local role authenticated;
 do $$ declare r jsonb;
 begin
  r:=public.get_session_attendance_register(current_setting('attclose.ia')::uuid,current_setting('attclose.class')::uuid,current_setting('attclose.past_session')::uuid);
- if r->'summary'->>'roster_count'<>'3' or r->'summary'->>'absent_count'<>'3' or r->'summary'->>'date_eligible_count'<>'3' then raise exception 'Closed register expanded'; end if;
+ if r->'summary'->>'roster_count'<>'3' or r->'summary'->>'absent_count'<>'2' or r->'summary'->>'date_eligible_count'<>'3' then raise exception 'Closed register expanded'; end if;
 end $$;
 reset role;
 do $$ begin
  if (select count(*) from app_private.session_finalizations)<>1 or (select count(*) from app_private.attendance_records)<>4
- or (select count(*) from public.payment_transactions)<>1 or (select count(*) from public.payment_allocations)<>1
- or (select sum(amount) from public.payment_transactions)<>2000 or (select count(*) from public.audit_events)<>7
+ or (select count(*) from public.payment_transactions)<>2 or (select count(*) from public.payment_allocations)<>2
+ or (select sum(amount) from public.payment_transactions)<>4000 or (select count(*) from public.audit_events)<>8
  or (select count(*) from public.audit_events where action='FINALIZE_SESSION_ATTENDANCE')<>1
- or (select count(*) from public.audit_events where action='RECORD_ABSENCE')<>3 then raise exception 'Finalization totals incorrect'; end if;
+ or (select count(*) from public.audit_events where action='RECORD_ABSENCE')<>2 then raise exception 'Finalization totals incorrect'; end if;
  if exists(select 1 from app_private.attendance_records a where a.status='ABSENT' and (select count(*) from public.audit_events e where e.institute_id=a.institute_id and e.entity_id=a.id and e.action='RECORD_ABSENCE' and e.after_data=to_jsonb(a) and e.actor_membership_id=a.recorded_by_membership_id)<>1) then raise exception 'Absence audit mismatch'; end if;
  if not exists(select 1 from app_private.attendance_records a join public.audit_events e on e.entity_id=a.id and e.institute_id=a.institute_id where to_jsonb(a)=current_setting('attclose.present')::jsonb and e.action='RECORD_CARD_ATTENDANCE' and e.after_data=to_jsonb(a)) then raise exception 'Existing Present audit changed'; end if;
+ if not exists(select 1 from app_private.attendance_records a join public.audit_events e on e.entity_id=a.id and e.institute_id=a.institute_id where to_jsonb(a)=current_setting('attclose.historical_present')::jsonb and e.action='RECORD_MANUAL_ATTENDANCE' and e.after_data=to_jsonb(a)||jsonb_build_object('manual_reason','CARD_NOT_ISSUED')) then raise exception 'Finalized Present or manual audit changed'; end if;
  if has_function_privilege('anon','public.finalize_session_attendance(uuid,uuid,uuid,text,boolean)','EXECUTE') or has_function_privilege('anon','public.preview_session_finalization(uuid,uuid,uuid)','EXECUTE') or not has_function_privilege('authenticated','public.finalize_session_attendance(uuid,uuid,uuid,text,boolean)','EXECUTE') or has_table_privilege('authenticated','app_private.session_finalizations','SELECT,INSERT,UPDATE,DELETE') then raise exception 'Unexpected finalization grants'; end if;
 end $$;
 select 'ATT-04.2 atomic finalization assertions completed' as test_result;
