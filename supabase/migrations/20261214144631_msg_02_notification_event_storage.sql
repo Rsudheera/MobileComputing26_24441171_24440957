@@ -57,11 +57,11 @@ create table app_private.notification_deliveries (
  foreign key(institute_id,event_id) references app_private.notification_events(institute_id,id) on delete restrict,
  foreign key(institute_id,student_id) references public.students(institute_id,id) on delete restrict,
  check((recipient_id is null and recipient_snapshot is null and destination is null) or
- (recipient_id is not null and jsonb_typeof(recipient_snapshot)='object' and destination is not null)),
+ (recipient_id is not null and recipient_snapshot is not null and jsonb_typeof(recipient_snapshot)='object' and destination is not null)),
  check((initial_status='QUEUED' and initial_failure_code is null and recipient_id is not null
- and message_body is not null and length(message_body) between 1 and 4000 and jsonb_typeof(sms_metadata)='object')
- or (initial_status='FAILED' and initial_failure_code in ('RECIPIENT_UNAVAILABLE','CONTACT_PERMISSION_INVALID','RENDER_INVALID') and message_body is null and sms_metadata is null)
- or (initial_status='SUPPRESSED' and initial_failure_code='PREFERENCE_DISABLED' and recipient_id is null and message_body is null and sms_metadata is null))
+ and message_body is not null and length(message_body) between 1 and 4000 and sms_metadata is not null and jsonb_typeof(sms_metadata)='object')
+ or (initial_status='FAILED' and initial_failure_code is not null and initial_failure_code in ('RECIPIENT_UNAVAILABLE','CONTACT_PERMISSION_INVALID','RENDER_INVALID') and message_body is null and sms_metadata is null)
+ or (initial_status='SUPPRESSED' and initial_failure_code is not null and initial_failure_code='PREFERENCE_DISABLED' and recipient_id is null and message_body is null and sms_metadata is null))
 );
 create index notification_deliveries_recipient_idx on app_private.notification_deliveries(recipient_id) where recipient_id is not null;
 create index notification_deliveries_student_idx on app_private.notification_deliveries(institute_id,student_id,captured_at desc,id);
@@ -77,6 +77,43 @@ create trigger reject_notification_event_change before update or delete on app_p
 create trigger reject_notification_event_truncate before truncate on app_private.notification_events for each statement execute function app_private.reject_notification_evidence_change();
 create trigger reject_notification_delivery_change before update or delete on app_private.notification_deliveries for each row execute function app_private.reject_notification_evidence_change();
 create trigger reject_notification_delivery_truncate before truncate on app_private.notification_deliveries for each statement execute function app_private.reject_notification_evidence_change();
+
+-- Existing source/recipient tables use globally unique IDs, not a
+-- composite unique key in every case. Enforce scope without changing them.
+create function app_private.guard_notification_evidence_insert() returns trigger
+language plpgsql security invoker set search_path='' as $$
+declare ev app_private.notification_events%rowtype; rec public.student_notification_recipients%rowtype; required_purpose text;
+begin
+ if tg_table_name='notification_events' then
+  if new.session_change_id is not null and not exists(select 1 from public.session_change_history h
+   where h.id=new.session_change_id and h.institute_id=new.institute_id
+   and h.changed_by_membership_id=new.source_actor_membership_id and h.changed_at=new.occurred_at
+   and ((new.event_type='SESSION_CANCELLED' and h.change_type='CANCEL') or (new.event_type='SESSION_RESCHEDULED' and h.change_type='RESCHEDULE'))) then
+   raise exception 'Notification source scope mismatch' using errcode='23514',detail='NOTIFICATION_SOURCE_SCOPE'; end if;
+ else
+  select e.* into ev from app_private.notification_events e where e.institute_id=new.institute_id and e.id=new.event_id;
+  if ev.id is null or (new.initial_status='SUPPRESSED') is distinct from (not ev.notification_enabled) then
+   raise exception 'Notification event scope or preference mismatch' using errcode='23514',detail='NOTIFICATION_TARGET_SCOPE'; end if;
+  if ev.payment_id is not null and not exists(select 1 from public.payment_transactions p where p.institute_id=new.institute_id and p.id=ev.payment_id and p.student_id=new.student_id)
+    or ev.attendance_id is not null and not exists(select 1 from app_private.attendance_records a where a.institute_id=new.institute_id and a.id=ev.attendance_id and a.student_id=new.student_id) then
+   raise exception 'Notification target scope mismatch' using errcode='23514',detail='NOTIFICATION_TARGET_SCOPE'; end if;
+  if new.recipient_id is not null then
+   required_purpose:=case when ev.payment_id is not null then 'PAYMENT' when ev.attendance_id is not null then 'ATTENDANCE' else 'CLASS_CHANGE' end;
+   select r.* into rec from public.student_notification_recipients r where r.id=new.recipient_id and r.institute_id=new.institute_id
+    and r.student_id=new.student_id and r.purpose=required_purpose and r.channel=new.channel and r.active;
+   if rec.id is null or rec.destination is distinct from new.destination
+    or new.recipient_snapshot is distinct from jsonb_build_object('recipient_type',rec.recipient_type,'guardian_id',rec.guardian_id,
+     'purpose',rec.purpose,'permission_status',rec.permission_status,'permission_recorded_at',rec.permission_recorded_at,
+     'permission_recorded_by_membership_id',rec.permission_recorded_by_membership_id,
+     'contact_verified_at',rec.contact_verified_at,'contact_verified_by_membership_id',rec.contact_verified_by_membership_id) then
+    raise exception 'Notification recipient scope mismatch' using errcode='23514',detail='NOTIFICATION_TARGET_SCOPE'; end if;
+  end if;
+ end if;
+ return new;
+end $$;
+revoke all on function app_private.guard_notification_evidence_insert() from public,anon,authenticated;
+create trigger guard_notification_event_insert before insert on app_private.notification_events for each row execute function app_private.guard_notification_evidence_insert();
+create trigger guard_notification_delivery_insert before insert on app_private.notification_deliveries for each row execute function app_private.guard_notification_evidence_insert();
 
 -- Trusted producer interface: derives all values from authoritative records.
 -- Call once per source after the business row exists, inside the same
@@ -102,6 +139,8 @@ begin
    if target_event_type='PAYMENT_CONFIRMED' then
      select t.* into pay from public.payment_transactions t where t.institute_id=target_institute_id and t.id=target_source_id;
      if pay.id is null then raise exception 'Payment source not found' using errcode='22023',detail='INVALID_NOTIFICATION_SOURCE'; end if;
+     if (select coalesce(sum(a.amount),0) from public.payment_allocations a where a.institute_id=target_institute_id and a.transaction_id=pay.id and a.student_id=pay.student_id) is distinct from pay.amount then
+      raise exception 'Fully materialized payment source required' using errcode='22023',detail='INVALID_NOTIFICATION_SOURCE'; end if;
      source_actor:=pay.collected_by_membership_id; source_time:=pay.collected_at; targets:=array[pay.student_id]; purpose_value:='PAYMENT';
      -- A single receipt may settle many class/period allocations.
      select string_agg(c.name||' ('||to_char(o.period_start,'YYYY-MM-DD')||' to '||to_char(o.period_end-1,'YYYY-MM-DD')||')',
