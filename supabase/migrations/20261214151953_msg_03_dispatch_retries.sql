@@ -131,7 +131,7 @@ begin
  end if;
  select x.id into current_id from app_private.notification_queue_events x where x.institute_id=target_institute_id and x.delivery_id=q.delivery_id order by x.version desc limit 1;
  usable:=q.action='RESERVED' and q.id=current_id and q.lease_until>clock_timestamp();
- if usable then usable:=app_private.notification_dispatch_eligible(target_institute_id,q.delivery_id) and app_private.notification_reservation_failure(target_institute_id,q.delivery_id) is null; end if;
+ if usable then usable:=not exists(select 1 from app_private.notification_dispatch_attempts a where a.institute_id=target_institute_id and a.reservation_id=q.id) and app_private.notification_dispatch_eligible(target_institute_id,q.delivery_id) and app_private.notification_reservation_failure(target_institute_id,q.delivery_id) is null; end if;
  return jsonb_build_object('status',q.action,'created',created,'usable',usable,'delivery_id',q.delivery_id,'queue_event_id',q.id,
  'reservation_id',case when q.action='RESERVED' then q.id end,'lease_until',q.lease_until,'failure_code',q.failure_code,
  'delivery_activation','NOT_CONFIGURED');
