@@ -125,8 +125,8 @@ begin
  select id into e2 from public.enrolments where institute_id=ia and student_id=sa and class_id=ca2;
  -- Privileged insert proves storage invariants only, not public check-in timing.
  insert into app_private.attendance_records(institute_id,class_id,session_id,student_id,enrolment_id,obligation_id,card_id,method,recorded_by_membership_id,recorded_at)
- values(ia,ca,sess,sa,e,oa,card,'QR_SCAN',ma,'2000-01-01Z') returning id,recorded_at into rid,stamped;
- if stamped<'2020-01-01Z'::timestamptz or stamped>clock_timestamp() then raise exception 'Timestamp was not server assigned'; end if;
+ values(ia,ca,sess,sa,e,oa,card,'QR_SCAN',ma,'2000-01-01T00:00:00Z') returning id,recorded_at into rid,stamped;
+ if stamped<'2020-01-01T00:00:00Z'::timestamptz or stamped>clock_timestamp() then raise exception 'Timestamp was not server assigned'; end if;
  begin
  insert into app_private.attendance_records(institute_id,class_id,session_id,student_id,enrolment_id,obligation_id,card_id,method,recorded_by_membership_id)
  values(ia,ca,sess,sa,e,oa,card,'TOKEN_INPUT',mr);
@@ -174,6 +174,11 @@ begin
  exception when insufficient_privilege then null; end;
  insert into app_private.attendance_records(institute_id,class_id,session_id,student_id,enrolment_id,obligation_id,card_id,method,recorded_by_membership_id)
  values(ia,ca2,sess2,sa,e2,oa2,card2,'TOKEN_INPUT',mr);
+ begin
+ insert into app_private.attendance_records(institute_id,class_id,session_id,student_id,enrolment_id,obligation_id,card_id,status,method,recorded_by_membership_id)
+ values(ia,ca2,sess2,sa,e2,oa2,card2,'ABSENT','TOKEN_INPUT',mr);
+ raise exception 'Absent recording enabled prematurely';
+ exception when check_violation then null; end;
  begin update app_private.attendance_records set method='TOKEN_INPUT' where id=rid; raise exception 'Attendance update allowed'; exception when object_not_in_prerequisite_state then null; end;
  begin delete from app_private.attendance_records where id=rid; raise exception 'Attendance delete allowed'; exception when object_not_in_prerequisite_state then null; end;
  begin truncate app_private.attendance_records; raise exception 'Attendance truncate allowed'; exception when object_not_in_prerequisite_state then null; end;
