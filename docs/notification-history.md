@@ -20,10 +20,14 @@ Both RPCs require live NOTIFICATION_MANAGE (owner implicit), institute lock and 
 
 ## Testing
 
-CI runs original MSG-02.1 fixture in an open transaction (verified final rollback line removed only in CI pipeline), then MSG-02.2 assertions and rollback, followed by empty baseline check. Tests all captured status counts, combined filters, full cursor walk, unknown/foreign IDs, date bounds, invalid filters, masked evidence, detail, delegated read/revocation, no write or audit changes, private grants. Static delimiter checks, Postman JSON/JS parse checks; CI runtime pending.
+CI runs original MSG-02.1 fixture in an open transaction (verified final rollback line removed only in CI pipeline), then MSG-02.2 assertions and rollback, followed by empty baseline check. Tests all captured status counts, combined filters, full cursor walk, unknown/foreign IDs, date bounds, invalid filters, masked evidence, detail, delegated read/revocation, no write or audit changes, private grants. Static delimiter checks, Postman JSON/JS parse checks; Pre-merge and post-merge CI passed.
 
 Collection: [msg-02-notification-history.postman_collection.json](../supabase/tests/postman/msg-02-notification-history.postman_collection.json). Run after all three reviewed MSG migrations are explicitly approved and deployed. Reuse existing development environment: baseUrl https://gbyvposqacszorbagsuy.supabase.co, publishableKey, ownerAEmail/Password, ownerBEmail/Password, staffEmail/Password, ownerAInstituteId, ownerBInstituteId; add msgHistoryDeploymentConfirmed=YES. One ordered iteration; no need to wait for ATT session end. Three distinct accounts and synthetic institutes verified. No new business fixtures; authentication may create auth sessions. Reads last 30 local days, checks both tenants, actual staff permission, anonymous denial, five status filters, invalid date/status/page/cursor, unknown source/detail. Positive detail runs only when a retained notification row exists; empty history expected before integration. No raw credentials/tokens in exports. Populated pagination and recipient evidence covered in SQL, not hosted smoke.
 
 ## Next
 
 MSG-03.1 durable queue/attempt lifecycle and delivery revalidation, then bounded retry, audited resend, provider simulation and callback protection. PAY/ATT/SCH producers still wait for reliable queue contract review; REP may use authorized aggregate projection in future, not private contact data. Provider activation and budget approval outstanding. No real SMS, frontend or V2. No deployment in this PR. Local CLI/runtime and current web changelog unavailable; connected Supabase docs consulted. No production changes.
+
+## Verified merge — 2026-12-14
+
+PR #89 merged at 87d2812f10886a705f96dc4382c088826da98891. Pre-merge SQL/repository CI 49316212056 / 49316211690, post-merge 49316550715 / 49316550446 passed. Three MSG migrations remain pending explicit deployment approval (44 repository migrations, 41 hosted). No hosted acceptance yet. See [delivery queue](notification-delivery-queue.md).
