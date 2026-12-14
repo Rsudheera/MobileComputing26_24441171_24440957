@@ -502,6 +502,23 @@ jobs:
           test "$(tail -n 1 "$fixture")" = "rollback;"
           { head -n -1 "$fixture"; cat supabase/tests/msg-02-notification-history.sql; } | docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci
           docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci -c "do \$\$ begin if exists(select 1 from app_private.notification_events) or exists(select 1 from app_private.notification_deliveries) then raise exception 'MSG history fixtures persisted'; end if; end \$\$;"
+      - name: Apply MSG pre-dispatch delivery queue
+        shell: bash
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci -1 < supabase/migrations/20261214150704_msg_03_delivery_queue.sql
+      - name: Run MSG pre-dispatch queue regression
+        shell: bash
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          fixture=supabase/tests/msg-02-notification-event-storage.sql
+          test "$(tail -n 1 "$fixture")" = "rollback;"
+          { head -n -1 "$fixture"; cat supabase/tests/msg-03-delivery-queue.sql; } | docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci
+          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci -c "do \$\$ begin if exists(select 1 from app_private.notification_events) or exists(select 1 from app_private.notification_deliveries) or exists(select 1 from app_private.notification_queue_events) then raise exception 'MSG queue fixtures persisted'; end if; end \$\$;"
       - name: Verify rollback and least-privilege grants
         shell: bash
         env:
