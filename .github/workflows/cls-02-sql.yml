@@ -716,3 +716,24 @@ jobs:
           set -euo pipefail
           python3 -m py_compile supabase/tests/ci/pay-04-concurrency.py
           python3 supabase/tests/ci/pay-04-concurrency.py
+      - name: Apply ATT attendance notification capture
+        shell: bash
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci -1 < supabase/migrations/20261214180900_att_05_attendance_notification_capture.sql
+      - name: Run ATT producer notification integration regressions
+        shell: bash
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          fixture=supabase/tests/att-03-manual-attendance.sql
+          test "$(tail -n 1 "$fixture")" = "rollback;"
+          { head -n -1 "$fixture"; cat supabase/tests/att-05-present-notification.sql; } | docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci
+          fixture=supabase/tests/att-04-attendance-corrections.sql
+          test "$(tail -n 1 "$fixture")" = "rollback;"
+          grep -q '^set local role authenticated;$' "$fixture"
+          { head -n -1 "$fixture" | awk 'BEGIN { inserted=0 } !inserted && /^set local role authenticated;$/ { while ((getline line < "supabase/tests/att-05-finalization-notification-setup.sql") > 0) print line; close("supabase/tests/att-05-finalization-notification-setup.sql"); inserted=1 } { print } END { if (!inserted) exit 1 }'; cat supabase/tests/att-05-finalization-notification.sql; } | docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci
+          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci -c "do \$\$ begin if exists(select 1 from public.payment_transactions) or exists(select 1 from app_private.attendance_records) or exists(select 1 from app_private.session_finalizations) or exists(select 1 from app_private.attendance_corrections) or exists(select 1 from app_private.notification_events) or exists(select 1 from app_private.notification_deliveries) or exists(select 1 from app_private.notification_dispatch_attempts) or exists(select 1 from app_private.notification_simulation_schedules) then raise exception 'ATT notification fixtures persisted'; end if; end \$\$;"
