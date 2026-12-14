@@ -378,7 +378,7 @@ jobs:
           PG_CONTAINER: ${{ job.services.postgres.id }}
         run: |
           set -euo pipefail
-          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci -1 < supabase/migrations/20261214130000_att_03_session_register.sql
+          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci -1 < supabase/migrations/20261214125417_att_03_session_register.sql
       - name: Run session register regression
         shell: bash
         env:
@@ -386,6 +386,20 @@ jobs:
         run: |
           set -euo pipefail
           docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci < supabase/tests/att-03-session-register.sql
+      - name: Apply manual roster attendance
+        shell: bash
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci -1 < supabase/migrations/20261214131000_att_03_manual_attendance.sql
+      - name: Run manual roster attendance regression
+        shell: bash
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci < supabase/tests/att-03-manual-attendance.sql
       - name: Verify rollback and least-privilege grants
         shell: bash
         env:
