@@ -1,6 +1,6 @@
 # ATT-04.1 — Session finalization and absence foundation
 
-Candidate migration 20261214134500_att_04_finalization_foundation.sql. Not deployed. SRS v1.1 ATT-04 specifies Not marked, Present, Absent, explicit admin confirmation of a held session, conversion of remaining eligible Not marked to Absent, no denominator for cancelled sessions, and audited corrections. ATT-03 prohibits automatically marking an unpaid student absent; REP-03 defines date-effective enrolment and eligible finalized held sessions for reporting. ATT-05 optional absence SMS only follows finalization. This slice provides protected storage, not a public finalization or correction writer.
+Candidate migration 20261214134500_att_04_finalization_foundation.sql. Deployed to development. SRS v1.1 ATT-04 specifies Not marked, Present, Absent, explicit admin confirmation of a held session, conversion of remaining eligible Not marked to Absent, no denominator for cancelled sessions, and audited corrections. ATT-03 prohibits automatically marking an unpaid student absent; REP-03 defines date-effective enrolment and eligible finalized held sessions for reporting. ATT-05 optional absence SMS only follows finalization. This slice provides protected storage, not a public finalization or correction writer.
 
 ## Storage and invariants
 
@@ -12,7 +12,7 @@ Implementation interpretation to confirm before real rollout: date-effective enr
 
 ## Regression
 
-Rollback SQL test uses real current-day paid QR recording and a separate synthetic past session with two date-effective enrolments (one unpaid obligation and one ungenerated). Privileged test operations exercise foundation only: reject future closure, unauthorized recorder, absence without closure, duplicate closure/absence, mismatched enrolment, absence with obligation; store two historical absences with correct server closure time; deny reopening, mutation and client table access. Register shows two Absent and separate payment statuses. Original QR row/audit remains exact. Expected one finalization, three attendance rows, one payment/allocation LKR 2000, three business audits from original paid QR check-in path. Direct fixture absences/closure are not production audited writes. All rollback; CI wired, execution pending. Current Supabase changelog inaccessible (web disabled); connected database docs and schema inspected. No hosted mutation, external tracker changes or production release.
+Rollback SQL test uses real current-day paid QR recording and a separate synthetic past session with two date-effective enrolments (one unpaid obligation and one ungenerated). Privileged test operations exercise foundation only: reject future closure, unauthorized recorder, absence without closure, duplicate closure/absence, mismatched enrolment, absence with obligation; store two historical absences with correct server closure time; deny reopening, mutation and client table access. Register shows two Absent and separate payment statuses. Original QR row/audit remains exact. Expected one finalization, three attendance rows, one payment/allocation LKR 2000, three business audits from original paid QR check-in path. Direct fixture absences/closure are not production audited writes. All rollback; Pre-merge and post-merge CI passed. Current Supabase changelog inaccessible (web disabled); connected database docs and schema inspected. No hosted mutation, external tracker changes or production release.
 
 ## Next proposed slices
 
@@ -22,3 +22,7 @@ ATT-04.4: independent connection concurrency, idempotency/rollback and permissio
 ATT-04.5: hosted acceptance and frontend handoff using retained ATT2 and ATT3 sessions only after actual scheduled ends, and explicit confirmation of synthetic absence creation. No new payment needed if those fixtures remain suitable.
 
 No absence SMS, late/Excused categories, cancellation fee adjustment, offline attendance, reporting export or device acceptance in this slice.
+
+## Verified development deployment — 2026-12-14
+
+PR #81 merged at 2490017c8ab6873257919a77a49b634933e7e844. Pre-merge SQL/repository CI 49299536900 / 49299536885 and post-merge 49299960562 / 49299960496 passed. Exact reviewed blob 79c52d9941e93f514accefd2f286f83676e0e74c deployed as 20261214134523_att_04_finalization_foundation; filename reconciled unchanged. Zero finalizations, zero absences, two Present records, eight retired cards, seven payments/eight allocations, LKR 14400 and 411 audits unchanged. RLS enabled and direct client access denied. Security advisor findings: four intentional private RLS-without-policy informational findings (one new), 20 authenticated GraphQL table exposures and leaked-password protection disabled (unchanged). No hosted session closure or business writes. See [atomic finalization](session-finalization-api.md).
