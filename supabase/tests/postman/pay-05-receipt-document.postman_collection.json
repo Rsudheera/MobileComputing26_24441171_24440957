@@ -1,8 +1,8 @@
 {
   "info": {
-    "name": "PAY-05.2 — Payment receipt document acceptance",
+    "name": "PAY-05.2 — Payment receipt document acceptance (runtime auth)",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Development-only read-only acceptance of receipt RPC and deployed payment-receipt Edge Function. Reuses the three verified archived synthetic PAY-03.7 receipts. No new payment, notification or fixture. Set payReceiptDeploymentConfirmed=YES only after approved deployment. Use full collection runner in order; no real institute or production URL. PDF bytes are ASCII PDF syntax with hex text; visual inspection and device print remain separate."
+    "description": "Development-only read-only acceptance of receipt RPC and deployed payment-receipt Edge Function. Reuses the three verified archived synthetic PAY-03.7 receipts. No new payment, notification or fixture. Set payReceiptDeploymentConfirmed=YES only after approved deployment. Use full collection runner in order; no real institute or production URL. PDF bytes are ASCII PDF syntax with hex text; visual inspection and device print remain separate. Corrected import: authorization is injected only at request execution from runtime-local login variables; the deliberately invalid token is constructed at runtime. No saved Authorization header values or Vault references. No additional environment variables."
   },
   "event": [
     {
@@ -56,7 +56,8 @@
               "[\"A\",\"B\",\"S\"].forEach(k=>{pm.variables.unset(\"payToken\"+k);pm.variables.unset(\"payUser\"+k);});",
               "[\"p4Headers\",\"p4Details\",\"p4Intents\",\"p4Body\",\"p4Missing\",\"p4OwnerMembership\",\"p4Recovered\"].forEach(k=>pm.variables.unset(k));",
               "pm.variables.set(\"payLogin\",JSON.stringify({email:pm.environment.get(\"ownerAEmail\"),password:pm.environment.get(\"ownerAPassword\")}));",
-              "[\"p5Body\",\"p5Projection\"].forEach(k=>pm.variables.unset(k));"
+              "[\"p5Body\",\"p5Projection\"].forEach(k=>pm.variables.unset(k));",
+              "pm.request.headers.remove(\"Authorization\");"
             ]
           }
         },
@@ -107,7 +108,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.variables.set(\"payLogin\",JSON.stringify({email:pm.environment.get(\"ownerBEmail\"),password:pm.environment.get(\"ownerBPassword\")}));"
+              "pm.variables.set(\"payLogin\",JSON.stringify({email:pm.environment.get(\"ownerBEmail\"),password:pm.environment.get(\"ownerBPassword\")}));",
+              "pm.request.headers.remove(\"Authorization\");"
             ]
           }
         },
@@ -158,7 +160,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.variables.set(\"payLogin\",JSON.stringify({email:pm.environment.get(\"staffEmail\"),password:pm.environment.get(\"staffPassword\")}));"
+              "pm.variables.set(\"payLogin\",JSON.stringify({email:pm.environment.get(\"staffEmail\"),password:pm.environment.get(\"staffPassword\")}));",
+              "pm.request.headers.remove(\"Authorization\");"
             ]
           }
         },
@@ -186,15 +189,22 @@
           {
             "key": "apikey",
             "value": "{{publishableKey}}"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
           }
         ],
         "url": "{{baseUrl}}/rest/v1/institutes?id=eq.{{ownerAInstituteId}}&select=id,name,timezone,status"
       },
       "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.request.headers.remove(\"Authorization\");",
+              "const receiptRunToken=pm.variables.get(\"payTokenA\");if(typeof receiptRunToken!==\"string\"||!receiptRunToken){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full collection to obtain a login token\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",receiptRunToken].join(\" \")});"
+            ]
+          }
+        },
         {
           "listen": "test",
           "script": {
@@ -219,15 +229,22 @@
           {
             "key": "apikey",
             "value": "{{publishableKey}}"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenB}}"
           }
         ],
         "url": "{{baseUrl}}/rest/v1/institutes?id=eq.{{ownerBInstituteId}}&select=id,name,timezone,status"
       },
       "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.request.headers.remove(\"Authorization\");",
+              "const receiptRunToken=pm.variables.get(\"payTokenB\");if(typeof receiptRunToken!==\"string\"||!receiptRunToken){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full collection to obtain a login token\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",receiptRunToken].join(\" \")});"
+            ]
+          }
+        },
         {
           "listen": "test",
           "script": {
@@ -252,15 +269,22 @@
           {
             "key": "apikey",
             "value": "{{publishableKey}}"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
           }
         ],
         "url": "{{baseUrl}}/rest/v1/institute_memberships?institute_id=eq.{{ownerAInstituteId}}&user_id=eq.{{payUserA}}&select=id,role,status"
       },
       "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.request.headers.remove(\"Authorization\");",
+              "const receiptRunToken=pm.variables.get(\"payTokenA\");if(typeof receiptRunToken!==\"string\"||!receiptRunToken){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full collection to obtain a login token\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",receiptRunToken].join(\" \")});"
+            ]
+          }
+        },
         {
           "listen": "test",
           "script": {
@@ -286,15 +310,22 @@
           {
             "key": "apikey",
             "value": "{{publishableKey}}"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenB}}"
           }
         ],
         "url": "{{baseUrl}}/rest/v1/institute_memberships?institute_id=eq.{{ownerBInstituteId}}&user_id=eq.{{payUserB}}&select=id,role,status"
       },
       "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.request.headers.remove(\"Authorization\");",
+              "const receiptRunToken=pm.variables.get(\"payTokenB\");if(typeof receiptRunToken!==\"string\"||!receiptRunToken){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full collection to obtain a login token\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",receiptRunToken].join(\" \")});"
+            ]
+          }
+        },
         {
           "listen": "test",
           "script": {
@@ -319,15 +350,22 @@
           {
             "key": "apikey",
             "value": "{{publishableKey}}"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenS}}"
           }
         ],
         "url": "{{baseUrl}}/rest/v1/institute_memberships?institute_id=eq.{{ownerAInstituteId}}&user_id=eq.{{payUserS}}&select=id,role,status"
       },
       "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.request.headers.remove(\"Authorization\");",
+              "const receiptRunToken=pm.variables.get(\"payTokenS\");if(typeof receiptRunToken!==\"string\"||!receiptRunToken){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full collection to obtain a login token\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",receiptRunToken].join(\" \")});"
+            ]
+          }
+        },
         {
           "listen": "test",
           "script": {
@@ -352,10 +390,6 @@
           {
             "key": "apikey",
             "value": "{{publishableKey}}"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
           }
         ],
         "url": "{{baseUrl}}/rest/v1/membership_permissions?institute_id=eq.{{ownerAInstituteId}}&membership_id=eq.{{payStaffMembership}}&permission_code=eq.PAYMENT_RECORD&select=permission_code"
@@ -366,7 +400,10 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}"
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const receiptRunToken=pm.variables.get(\"payTokenA\");if(typeof receiptRunToken!==\"string\"||!receiptRunToken){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full collection to obtain a login token\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",receiptRunToken].join(\" \")});"
             ]
           }
         },
@@ -394,10 +431,6 @@
           {
             "key": "apikey",
             "value": "{{publishableKey}}"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
           }
         ],
         "url": "{{baseUrl}}/rest/v1/payment_transactions?institute_id=eq.{{ownerAInstituteId}}&external_reference=eq.Synthetic%20PAY-03.7&select=*&order=id.asc"
@@ -408,7 +441,10 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}"
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const receiptRunToken=pm.variables.get(\"payTokenA\");if(typeof receiptRunToken!==\"string\"||!receiptRunToken){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full collection to obtain a login token\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",receiptRunToken].join(\" \")});"
             ]
           }
         },
@@ -438,10 +474,6 @@
             "value": "{{publishableKey}}"
           },
           {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
-          },
-          {
             "key": "Content-Type",
             "value": "application/json"
           }
@@ -464,7 +496,10 @@
             "type": "text/javascript",
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const t=JSON.parse(pm.variables.get(\"p4Headers\"))[0];pm.variables.set(\"p4Body\",JSON.stringify({target_institute_id:pm.environment.get(\"ownerAInstituteId\"),target_transaction_id:t.id}));"
+              "const t=JSON.parse(pm.variables.get(\"p4Headers\"))[0];pm.variables.set(\"p4Body\",JSON.stringify({target_institute_id:pm.environment.get(\"ownerAInstituteId\"),target_transaction_id:t.id}));",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const receiptRunToken=pm.variables.get(\"payTokenA\");if(typeof receiptRunToken!==\"string\"||!receiptRunToken){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full collection to obtain a login token\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",receiptRunToken].join(\" \")});"
             ]
           }
         },
@@ -494,10 +529,6 @@
             "value": "{{publishableKey}}"
           },
           {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
-          },
-          {
             "key": "Content-Type",
             "value": "application/json"
           }
@@ -520,7 +551,10 @@
             "type": "text/javascript",
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const t=JSON.parse(pm.variables.get(\"p4Headers\"))[1];pm.variables.set(\"p4Body\",JSON.stringify({target_institute_id:pm.environment.get(\"ownerAInstituteId\"),target_transaction_id:t.id}));"
+              "const t=JSON.parse(pm.variables.get(\"p4Headers\"))[1];pm.variables.set(\"p4Body\",JSON.stringify({target_institute_id:pm.environment.get(\"ownerAInstituteId\"),target_transaction_id:t.id}));",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const receiptRunToken=pm.variables.get(\"payTokenA\");if(typeof receiptRunToken!==\"string\"||!receiptRunToken){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full collection to obtain a login token\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",receiptRunToken].join(\" \")});"
             ]
           }
         },
@@ -550,10 +584,6 @@
             "value": "{{publishableKey}}"
           },
           {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
-          },
-          {
             "key": "Content-Type",
             "value": "application/json"
           }
@@ -576,7 +606,10 @@
             "type": "text/javascript",
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const t=JSON.parse(pm.variables.get(\"p4Headers\"))[2];pm.variables.set(\"p4Body\",JSON.stringify({target_institute_id:pm.environment.get(\"ownerAInstituteId\"),target_transaction_id:t.id}));"
+              "const t=JSON.parse(pm.variables.get(\"p4Headers\"))[2];pm.variables.set(\"p4Body\",JSON.stringify({target_institute_id:pm.environment.get(\"ownerAInstituteId\"),target_transaction_id:t.id}));",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const receiptRunToken=pm.variables.get(\"payTokenA\");if(typeof receiptRunToken!==\"string\"||!receiptRunToken){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full collection to obtain a login token\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",receiptRunToken].join(\" \")});"
             ]
           }
         },
@@ -608,10 +641,6 @@
           {
             "key": "Content-Type",
             "value": "application/json"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
           }
         ],
         "url": "{{baseUrl}}/rest/v1/rpc/get_payment_receipt_document",
@@ -633,7 +662,10 @@
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
               "const details=JSON.parse(pm.variables.get(\"p4Details\")||\"[]\");const d=details.find(x=>x.allocations.length===2);if(details.length!==3||!d){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Verified archived synthetic receipts required\");}",
-              "pm.variables.set(\"p5Body\",JSON.stringify({target_institute_id:pm.environment.get(\"ownerAInstituteId\"),target_transaction_id:d.transaction.id}));"
+              "pm.variables.set(\"p5Body\",JSON.stringify({target_institute_id:pm.environment.get(\"ownerAInstituteId\"),target_transaction_id:d.transaction.id}));",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const receiptRunToken=pm.variables.get(\"payTokenA\");if(typeof receiptRunToken!==\"string\"||!receiptRunToken){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full collection to obtain a login token\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",receiptRunToken].join(\" \")});"
             ]
           }
         },
@@ -666,10 +698,6 @@
           {
             "key": "Content-Type",
             "value": "application/json"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
           }
         ],
         "url": "{{baseUrl}}/rest/v1/rpc/get_payment_receipt_document",
@@ -691,7 +719,10 @@
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
               "const details=JSON.parse(pm.variables.get(\"p4Details\")||\"[]\");const d=details.find(x=>x.allocations.length===2);if(details.length!==3||!d){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Verified archived synthetic receipts required\");}",
-              "pm.variables.set(\"p5Body\",JSON.stringify({target_institute_id:pm.environment.get(\"ownerAInstituteId\"),target_receipt_number:\" \"+d.transaction.receipt_number.toLowerCase()+\" \"}));"
+              "pm.variables.set(\"p5Body\",JSON.stringify({target_institute_id:pm.environment.get(\"ownerAInstituteId\"),target_receipt_number:\" \"+d.transaction.receipt_number.toLowerCase()+\" \"}));",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const receiptRunToken=pm.variables.get(\"payTokenA\");if(typeof receiptRunToken!==\"string\"||!receiptRunToken){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full collection to obtain a login token\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",receiptRunToken].join(\" \")});"
             ]
           }
         },
@@ -723,10 +754,6 @@
           {
             "key": "Content-Type",
             "value": "application/json"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
           }
         ],
         "url": "{{baseUrl}}/functions/v1/payment-receipt",
@@ -748,7 +775,10 @@
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
               "const details=JSON.parse(pm.variables.get(\"p4Details\")||\"[]\");const d=details.find(x=>x.allocations.length===2);if(details.length!==3||!d){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Verified archived synthetic receipts required\");}",
-              "pm.variables.set(\"p5Body\",JSON.stringify({institute_id:pm.environment.get(\"ownerAInstituteId\"),transaction_id:d.transaction.id,format:\"pdf\"}));"
+              "pm.variables.set(\"p5Body\",JSON.stringify({institute_id:pm.environment.get(\"ownerAInstituteId\"),transaction_id:d.transaction.id,format:\"pdf\"}));",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const receiptRunToken=pm.variables.get(\"payTokenA\");if(typeof receiptRunToken!==\"string\"||!receiptRunToken){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full collection to obtain a login token\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",receiptRunToken].join(\" \")});"
             ]
           }
         },
@@ -781,10 +811,6 @@
           {
             "key": "Content-Type",
             "value": "application/json"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
           }
         ],
         "url": "{{baseUrl}}/functions/v1/payment-receipt",
@@ -806,7 +832,10 @@
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
               "const details=JSON.parse(pm.variables.get(\"p4Details\")||\"[]\");const d=details.find(x=>x.allocations.length===2);if(details.length!==3||!d){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Verified archived synthetic receipts required\");}",
-              "pm.variables.set(\"p5Body\",JSON.stringify({institute_id:pm.environment.get(\"ownerAInstituteId\"),receipt_number:d.transaction.receipt_number,format:\"pdf\"}));"
+              "pm.variables.set(\"p5Body\",JSON.stringify({institute_id:pm.environment.get(\"ownerAInstituteId\"),receipt_number:d.transaction.receipt_number,format:\"pdf\"}));",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const receiptRunToken=pm.variables.get(\"payTokenA\");if(typeof receiptRunToken!==\"string\"||!receiptRunToken){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full collection to obtain a login token\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",receiptRunToken].join(\" \")});"
             ]
           }
         },
@@ -839,10 +868,6 @@
           {
             "key": "Content-Type",
             "value": "application/json"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
           }
         ],
         "url": "{{baseUrl}}/functions/v1/payment-receipt",
@@ -864,7 +889,10 @@
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
               "const details=JSON.parse(pm.variables.get(\"p4Details\")||\"[]\");const d=details.find(x=>x.allocations.length===2);if(details.length!==3||!d){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Verified archived synthetic receipts required\");}",
-              "pm.variables.set(\"p5Body\",JSON.stringify({institute_id:pm.environment.get(\"ownerAInstituteId\"),transaction_id:d.transaction.id,format:\"html\"}));"
+              "pm.variables.set(\"p5Body\",JSON.stringify({institute_id:pm.environment.get(\"ownerAInstituteId\"),transaction_id:d.transaction.id,format:\"html\"}));",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const receiptRunToken=pm.variables.get(\"payTokenA\");if(typeof receiptRunToken!==\"string\"||!receiptRunToken){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full collection to obtain a login token\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",receiptRunToken].join(\" \")});"
             ]
           }
         },
@@ -896,10 +924,6 @@
           {
             "key": "Content-Type",
             "value": "application/json"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenS}}"
           }
         ],
         "url": "{{baseUrl}}/functions/v1/payment-receipt",
@@ -921,7 +945,10 @@
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
               "const details=JSON.parse(pm.variables.get(\"p4Details\")||\"[]\");const d=details.find(x=>x.allocations.length===2);if(details.length!==3||!d){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Verified archived synthetic receipts required\");}",
-              "pm.variables.set(\"p5Body\",JSON.stringify({institute_id:pm.environment.get(\"ownerAInstituteId\"),transaction_id:d.transaction.id,format:\"pdf\"}));"
+              "pm.variables.set(\"p5Body\",JSON.stringify({institute_id:pm.environment.get(\"ownerAInstituteId\"),transaction_id:d.transaction.id,format:\"pdf\"}));",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const receiptRunToken=pm.variables.get(\"payTokenS\");if(typeof receiptRunToken!==\"string\"||!receiptRunToken){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full collection to obtain a login token\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",receiptRunToken].join(\" \")});"
             ]
           }
         },
@@ -953,10 +980,6 @@
           {
             "key": "Content-Type",
             "value": "application/json"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenB}}"
           }
         ],
         "url": "{{baseUrl}}/functions/v1/payment-receipt",
@@ -978,7 +1001,10 @@
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
               "const details=JSON.parse(pm.variables.get(\"p4Details\")||\"[]\");const d=details.find(x=>x.allocations.length===2);if(details.length!==3||!d){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Verified archived synthetic receipts required\");}",
-              "pm.variables.set(\"p5Body\",JSON.stringify({institute_id:pm.environment.get(\"ownerAInstituteId\"),transaction_id:d.transaction.id,format:\"pdf\"}));"
+              "pm.variables.set(\"p5Body\",JSON.stringify({institute_id:pm.environment.get(\"ownerAInstituteId\"),transaction_id:d.transaction.id,format:\"pdf\"}));",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const receiptRunToken=pm.variables.get(\"payTokenB\");if(typeof receiptRunToken!==\"string\"||!receiptRunToken){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full collection to obtain a login token\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",receiptRunToken].join(\" \")});"
             ]
           }
         },
@@ -1010,10 +1036,6 @@
           {
             "key": "Content-Type",
             "value": "application/json"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenB}}"
           }
         ],
         "url": "{{baseUrl}}/functions/v1/payment-receipt",
@@ -1035,7 +1057,10 @@
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
               "const details=JSON.parse(pm.variables.get(\"p4Details\")||\"[]\");const d=details.find(x=>x.allocations.length===2);if(details.length!==3||!d){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Verified archived synthetic receipts required\");}",
-              "pm.variables.set(\"p5Body\",JSON.stringify({institute_id:pm.environment.get(\"ownerBInstituteId\"),transaction_id:d.transaction.id,format:\"pdf\"}));"
+              "pm.variables.set(\"p5Body\",JSON.stringify({institute_id:pm.environment.get(\"ownerBInstituteId\"),transaction_id:d.transaction.id,format:\"pdf\"}));",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const receiptRunToken=pm.variables.get(\"payTokenB\");if(typeof receiptRunToken!==\"string\"||!receiptRunToken){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full collection to obtain a login token\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",receiptRunToken].join(\" \")});"
             ]
           }
         },
@@ -1088,7 +1113,8 @@
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
               "const details=JSON.parse(pm.variables.get(\"p4Details\")||\"[]\");const d=details.find(x=>x.allocations.length===2);if(details.length!==3||!d){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Verified archived synthetic receipts required\");}",
-              "pm.variables.set(\"p5Body\",JSON.stringify({institute_id:pm.environment.get(\"ownerAInstituteId\"),transaction_id:d.transaction.id,format:\"pdf\"}));"
+              "pm.variables.set(\"p5Body\",JSON.stringify({institute_id:pm.environment.get(\"ownerAInstituteId\"),transaction_id:d.transaction.id,format:\"pdf\"}));",
+              "pm.request.headers.remove(\"Authorization\");"
             ]
           }
         },
@@ -1120,10 +1146,6 @@
           {
             "key": "Content-Type",
             "value": "application/json"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer invalid.invalid.invalid"
           }
         ],
         "url": "{{baseUrl}}/functions/v1/payment-receipt",
@@ -1145,7 +1167,10 @@
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
               "const details=JSON.parse(pm.variables.get(\"p4Details\")||\"[]\");const d=details.find(x=>x.allocations.length===2);if(details.length!==3||!d){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Verified archived synthetic receipts required\");}",
-              "pm.variables.set(\"p5Body\",JSON.stringify({institute_id:pm.environment.get(\"ownerAInstituteId\"),transaction_id:d.transaction.id,format:\"pdf\"}));"
+              "pm.variables.set(\"p5Body\",JSON.stringify({institute_id:pm.environment.get(\"ownerAInstituteId\"),transaction_id:d.transaction.id,format:\"pdf\"}));",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const receiptBadJwt=[\"invalid\",\"invalid\",\"invalid\"].join(\".\");",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",receiptBadJwt].join(\" \")});"
             ]
           }
         },
@@ -1177,10 +1202,6 @@
           {
             "key": "Content-Type",
             "value": "application/json"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
           }
         ],
         "url": "{{baseUrl}}/functions/v1/payment-receipt",
@@ -1202,7 +1223,10 @@
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
               "const details=JSON.parse(pm.variables.get(\"p4Details\")||\"[]\");const d=details.find(x=>x.allocations.length===2);if(details.length!==3||!d){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Verified archived synthetic receipts required\");}",
-              "pm.variables.set(\"p5Body\",JSON.stringify({institute_id:pm.environment.get(\"ownerAInstituteId\"),transaction_id:d.transaction.id,receipt_number:d.transaction.receipt_number,format:\"pdf\"}));"
+              "pm.variables.set(\"p5Body\",JSON.stringify({institute_id:pm.environment.get(\"ownerAInstituteId\"),transaction_id:d.transaction.id,receipt_number:d.transaction.receipt_number,format:\"pdf\"}));",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const receiptRunToken=pm.variables.get(\"payTokenA\");if(typeof receiptRunToken!==\"string\"||!receiptRunToken){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full collection to obtain a login token\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",receiptRunToken].join(\" \")});"
             ]
           }
         },
@@ -1234,10 +1258,6 @@
           {
             "key": "Content-Type",
             "value": "application/json"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
           }
         ],
         "url": "{{baseUrl}}/functions/v1/payment-receipt",
@@ -1259,7 +1279,10 @@
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
               "const details=JSON.parse(pm.variables.get(\"p4Details\")||\"[]\");const d=details.find(x=>x.allocations.length===2);if(details.length!==3||!d){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Verified archived synthetic receipts required\");}",
-              "pm.variables.set(\"p5Body\",JSON.stringify({institute_id:pm.environment.get(\"ownerAInstituteId\"),transaction_id:d.transaction.id,format:\"zip\"}));"
+              "pm.variables.set(\"p5Body\",JSON.stringify({institute_id:pm.environment.get(\"ownerAInstituteId\"),transaction_id:d.transaction.id,format:\"zip\"}));",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const receiptRunToken=pm.variables.get(\"payTokenA\");if(typeof receiptRunToken!==\"string\"||!receiptRunToken){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full collection to obtain a login token\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",receiptRunToken].join(\" \")});"
             ]
           }
         },
@@ -1287,10 +1310,6 @@
           {
             "key": "apikey",
             "value": "{{publishableKey}}"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
           }
         ],
         "url": "{{baseUrl}}/rest/v1/payment_transactions?institute_id=eq.{{ownerAInstituteId}}&external_reference=eq.Synthetic%20PAY-03.7&select=*&order=id.asc"
@@ -1301,7 +1320,10 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}"
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const receiptRunToken=pm.variables.get(\"payTokenA\");if(typeof receiptRunToken!==\"string\"||!receiptRunToken){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full collection to obtain a login token\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",receiptRunToken].join(\" \")});"
             ]
           }
         },
@@ -1331,10 +1353,6 @@
             "value": "{{publishableKey}}"
           },
           {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
-          },
-          {
             "key": "Content-Type",
             "value": "application/json"
           }
@@ -1357,7 +1375,10 @@
             "type": "text/javascript",
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const t=JSON.parse(pm.variables.get(\"p4Headers\"))[0];pm.variables.set(\"p4Body\",JSON.stringify({target_institute_id:pm.environment.get(\"ownerAInstituteId\"),target_transaction_id:t.id}));"
+              "const t=JSON.parse(pm.variables.get(\"p4Headers\"))[0];pm.variables.set(\"p4Body\",JSON.stringify({target_institute_id:pm.environment.get(\"ownerAInstituteId\"),target_transaction_id:t.id}));",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const receiptRunToken=pm.variables.get(\"payTokenA\");if(typeof receiptRunToken!==\"string\"||!receiptRunToken){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full collection to obtain a login token\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",receiptRunToken].join(\" \")});"
             ]
           }
         },
@@ -1387,10 +1408,6 @@
             "value": "{{publishableKey}}"
           },
           {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
-          },
-          {
             "key": "Content-Type",
             "value": "application/json"
           }
@@ -1413,7 +1430,10 @@
             "type": "text/javascript",
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const t=JSON.parse(pm.variables.get(\"p4Headers\"))[1];pm.variables.set(\"p4Body\",JSON.stringify({target_institute_id:pm.environment.get(\"ownerAInstituteId\"),target_transaction_id:t.id}));"
+              "const t=JSON.parse(pm.variables.get(\"p4Headers\"))[1];pm.variables.set(\"p4Body\",JSON.stringify({target_institute_id:pm.environment.get(\"ownerAInstituteId\"),target_transaction_id:t.id}));",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const receiptRunToken=pm.variables.get(\"payTokenA\");if(typeof receiptRunToken!==\"string\"||!receiptRunToken){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full collection to obtain a login token\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",receiptRunToken].join(\" \")});"
             ]
           }
         },
@@ -1443,10 +1463,6 @@
             "value": "{{publishableKey}}"
           },
           {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
-          },
-          {
             "key": "Content-Type",
             "value": "application/json"
           }
@@ -1469,7 +1485,10 @@
             "type": "text/javascript",
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const t=JSON.parse(pm.variables.get(\"p4Headers\"))[2];pm.variables.set(\"p4Body\",JSON.stringify({target_institute_id:pm.environment.get(\"ownerAInstituteId\"),target_transaction_id:t.id}));"
+              "const t=JSON.parse(pm.variables.get(\"p4Headers\"))[2];pm.variables.set(\"p4Body\",JSON.stringify({target_institute_id:pm.environment.get(\"ownerAInstituteId\"),target_transaction_id:t.id}));",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const receiptRunToken=pm.variables.get(\"payTokenA\");if(typeof receiptRunToken!==\"string\"||!receiptRunToken){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full collection to obtain a login token\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",receiptRunToken].join(\" \")});"
             ]
           }
         },
