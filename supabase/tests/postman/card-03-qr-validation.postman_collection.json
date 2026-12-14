@@ -12,7 +12,7 @@
         "exec": [
           "const req=[\"baseUrl\",\"publishableKey\",\"ownerAEmail\",\"ownerAPassword\",\"ownerBEmail\",\"ownerBPassword\",\"staffEmail\",\"staffPassword\",\"ownerAInstituteId\",\"ownerBInstituteId\"];",
           "const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
-          "if(req.some(k=>!pm.environment.get(k))||pm.environment.get(\"baseUrl\")!==\"https://gbyvposqacszorbagsuy.supabase.co\"||!uuid.test(pm.environment.get(\"ownerAInstituteId\"))||!uuid.test(pm.environment.get(\"ownerBInstituteId\"))||pm.environment.get(\"ownerAInstituteId\")===pm.environment.get(\"ownerBInstituteId\")||[\"allowFixtureCreation\",\"scanDeploymentConfirmed\",\"scanImmutableFixturesAccepted\",\"scanCashFixturesAccepted\"].some(k=>pm.environment.get(k)!==\"YES\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Development-only environment, distinct synthetic institutes, deployment and permanent fixture opt-ins required\");}"
+          "if(req.some(k=>!pm.environment.get(k))||pm.environment.get(\"baseUrl\")!==\"https://gbyvposqacszorbagsuy.supabase.co\"||!uuid.test(pm.environment.get(\"ownerAInstituteId\"))||!uuid.test(pm.environment.get(\"ownerBInstituteId\"))||pm.environment.get(\"ownerAInstituteId\")===pm.environment.get(\"ownerBInstituteId\")||[\"allowFixtureCreation\",\"scanDeploymentConfirmed\",\"scanImmutableFixturesAccepted\",\"scanCashFixturesAccepted\"].some(k=>pm.environment.get(k)!==\"YES\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Development-only environment, distinct synthetic institutes, deployment and permanent fixture opt-ins required\");}"
         ]
       }
     }
@@ -57,14 +57,14 @@
               "const local=new Date(Date.now()+19800000);const y=local.getUTCFullYear(),m=local.getUTCMonth(),d=local.getUTCDate();",
               "const fmt=(y,m,d)=>new Date(Date.UTC(y,m,d)).toISOString().slice(0,10);",
               "const today=fmt(y,m,d),last=new Date(Date.UTC(y,m+1,0)).getUTCDate();",
-              "if(last-d<3){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run when at least three future local calendar dates remain this month\");}",
+              "if(last-d<3){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run when at least three future local calendar dates remain this month\");}",
               "const tag=\"CARD3-\"+pm.variables.replaceIn(\"{{$guid}}\").replace(/-/g,\"\").slice(0,16).toUpperCase();",
               "Object.entries({payCode:tag,payToday:today,payTomorrow:fmt(y,m,d+1),payMonth:fmt(y,m,1),payNext:fmt(y,m+1,1),payNext2:fmt(y,m+2,1),payD1:fmt(y,m,d+1),payD2:fmt(y,m,d+2),payD3:fmt(y,m,d+3),payN1:fmt(y,m+1,2),payN2:fmt(y,m+1,9)}).forEach(([k,v])=>pm.variables.set(k,v));",
               "pm.variables.set(\"payLogin\",JSON.stringify({email:pm.environment.get(\"ownerAEmail\"),password:pm.environment.get(\"ownerAPassword\")}));",
               "pm.variables.set(\"p3Key1\",pm.variables.replaceIn(\"{{$guid}}\"));",
               "[\"cardV1\",\"cardV2\",\"cardV3\",\"cardPaymentAt\",\"cardHistory\",\"p3O1\",\"p3O3\",\"p3Tx1\",\"p3Saved1\"].forEach(k=>pm.variables.unset(k));",
               "[\"scanOld\",\"scanNew\",\"scanOtherClass\",\"scanOtherSession\",\"scanForeignClass\",\"scanForeignSession\",\"scanMovedSession\",\"scanUnknown\",\"scanRandomSession\",\"scanStaffAttendance\"].forEach(k=>pm.variables.unset(k));",
-              "pm.variables.set(\"scanUnknown\",pm.variables.replaceIn(\"{{$guid}}\").replace(/-/g,\"\")+pm.variables.replaceIn(\"{{$guid}}\").replace(/-/g,\"\"));",
+              "pm.variables.set(\"scanUnknown\",(pm.variables.replaceIn(\"{{$guid}}\").replace(/-/g,\"\")+pm.variables.replaceIn(\"{{$guid}}\").replace(/-/g,\"\")).toLowerCase());",
               "pm.variables.set(\"scanRandomSession\",pm.variables.replaceIn(\"{{$guid}}\"));"
             ]
           }
@@ -374,8 +374,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
             ]
           }
         },
@@ -430,8 +430,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
             ]
           }
         },
@@ -486,8 +486,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
             ]
           }
         },
@@ -542,8 +542,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
             ]
           }
         },
@@ -598,8 +598,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
             ]
           }
         },
@@ -654,8 +654,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
             ]
           }
         },
@@ -710,8 +710,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
             ]
           }
         },
@@ -766,8 +766,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
             ]
           }
         },
@@ -822,8 +822,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
             ]
           }
         },
@@ -879,8 +879,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
               "const p=JSON.parse(pm.variables.replaceIn(\"{\\\"target_institute_id\\\":\\\"{{ownerAInstituteId}}\\\",\\\"target_student_id\\\":\\\"{{p3S1}}\\\",\\\"target_class_id\\\":\\\"{{p3C1}}\\\",\\\"month_start\\\":\\\"{{payMonth}}\\\",\\\"schedule_confirmed\\\":true}\"));p.confirmed_preview=JSON.parse(pm.variables.get(\"p3Q1\"));pm.variables.set(\"p3GenBody\",JSON.stringify(p));"
             ]
           }
@@ -936,8 +936,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
             ]
           }
         },
@@ -992,8 +992,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
             ]
           }
         },
@@ -1048,8 +1048,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
               "const p=JSON.parse(pm.variables.replaceIn(\"{\\\"target_institute_id\\\":\\\"{{ownerAInstituteId}}\\\",\\\"target_student_id\\\":\\\"{{p3S1}}\\\",\\\"obligation_ids\\\":[\\\"{{p3O1}}\\\"],\\\"request_id\\\":\\\"{{p3Key1}}\\\",\\\"payment_reference\\\":\\\"Synthetic CARD-03.3 {{payCode}}\\\"}\"));p.confirmed_amount=Number(pm.variables.get(\"p3Amt1\"));pm.variables.set(\"p3CashBody\",JSON.stringify(p));"
             ]
           }
@@ -1106,8 +1106,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
             ]
           }
         },
@@ -1163,8 +1163,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
             ]
           }
         },
@@ -1219,8 +1219,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
             ]
           }
         },
@@ -1275,8 +1275,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
             ]
           }
         },
@@ -1331,8 +1331,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
             ]
           }
         },
@@ -1387,8 +1387,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
             ]
           }
         },
@@ -1443,8 +1443,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
             ]
           }
         },
@@ -1499,8 +1499,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
             ]
           }
         },
@@ -1555,8 +1555,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
             ]
           }
         },
@@ -1611,8 +1611,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
             ]
           }
         },
@@ -1663,8 +1663,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
             ]
           }
         },
@@ -1715,8 +1715,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
               "const invalidToken=[\"invalid\",\"card03\",pm.variables.replaceIn(\"{{$guid}}\")].join(\"-\");pm.request.headers.upsert({key:\"Authorization\",value:\"Bearer \"+invalidToken});"
             ]
           }
@@ -1772,8 +1772,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
             ]
           }
         },
@@ -1828,8 +1828,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
             ]
           }
         },
@@ -1884,8 +1884,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
             ]
           }
         },
@@ -1940,8 +1940,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
             ]
           }
         },
@@ -1996,8 +1996,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
             ]
           }
         },
@@ -2052,8 +2052,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
             ]
           }
         },
@@ -2108,8 +2108,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
             ]
           }
         },
@@ -2164,8 +2164,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
             ]
           }
         },
@@ -2220,8 +2220,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
             ]
           }
         },
@@ -2276,8 +2276,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
             ]
           }
         },
@@ -2332,8 +2332,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
             ]
           }
         },
@@ -2388,8 +2388,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
             ]
           }
         },
@@ -2445,8 +2445,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
             ]
           }
         },
@@ -2501,8 +2501,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
             ]
           }
         },
@@ -2557,8 +2557,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
             ]
           }
         },
@@ -2613,8 +2613,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
             ]
           }
         },
@@ -2669,8 +2669,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
             ]
           }
         },
@@ -2725,8 +2725,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
             ]
           }
         },
@@ -2781,8 +2781,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
             ]
           }
         },
@@ -2837,8 +2837,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
             ]
           }
         },
@@ -2893,8 +2893,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
             ]
           }
         },
@@ -2949,8 +2949,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
             ]
           }
         },
@@ -3005,8 +3005,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
             ]
           }
         },
@@ -3061,8 +3061,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
             ]
           }
         },
@@ -3117,8 +3117,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
             ]
           }
         },
@@ -3173,8 +3173,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
             ]
           }
         },
@@ -3229,8 +3229,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
             ]
           }
         },
@@ -3285,8 +3285,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
             ]
           }
         },
@@ -3341,8 +3341,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
             ]
           }
         },
@@ -3397,8 +3397,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
             ]
           }
         },
@@ -3453,8 +3453,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
             ]
           }
         },
@@ -3509,8 +3509,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
             ]
           }
         },
