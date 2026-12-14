@@ -1,6 +1,6 @@
 # PAY-04.3 — Post-lock authorization hardening
 
-Candidate migration: 20261214064000_pay_04_post_lock_authorization.sql. Not deployed. PR #59 concurrent database regression passed pre- and post-merge CI; no additional uniqueness or locking mechanism is needed based on those tests.
+Candidate migration: 20261214064000_pay_04_post_lock_authorization.sql. Deployed to development. PR #59 concurrent database regression passed pre- and post-merge CI; no additional uniqueness or locking mechanism is needed based on those tests.
 
 ## Finding and fix
 
@@ -19,10 +19,14 @@ The disposable pay04_ci database clone retains the six existing race scenarios. 
 - Ban the waiting staff's auth account: deny new payment.
 - Revoke the waiting staff's session during a replay of a previously committed payment: deny receipt replay.
 
-Restore fixture auth state between cases. Assert rejected requests leave no header or allocation, that the same request UUID may later succeed when the valid session is restored, and that final reconciliation is unchanged (8 payments, 8 allocations, LKR 22200, no audit/amount mismatches). No hosted financial writes. New tests have been authored and wired into CI; execution is pending. Test JWT claims are simulated, not signature or hosted gateway acceptance.
+Restore fixture auth state between cases. Assert rejected requests leave no header or allocation, that the same request UUID may later succeed when the valid session is restored, and that final reconciliation is unchanged (8 payments, 8 allocations, LKR 22200, no audit/amount mismatches). No hosted financial writes. New tests passed pre-merge and post-merge CI. Test JWT claims are simulated, not signature or hosted gateway acceptance.
 
 ## Boundaries
 
 This narrows the authorization timing window at READ COMMITTED, not an absolute guarantee of instant revocation during every instruction after the final check. It does not lock auth rows, change Supabase JWT expiration or auth settings, alter transaction isolation, or retry financial writes automatically. Higher-isolation behavior, hosted concurrent HTTP, load testing and device tests are not claimed. Existing security advisor findings remain to be addressed separately. Current Supabase changelog was unavailable via web; relevant connected Supabase documentation search was consulted.
 
 PAY-04.4 will implement interrupted-payment reconciliation (stable persisted request identity, safe exact replay, history/receipt reconciliation and no blind new request ID). Offline cash recording remains disabled. Review and merge this migration after CI, then deploy the exact reviewed SQL to development and reconcile its actual migration version. No production changes or external tracker/SRS changes.
+
+## Verified development deployment — 2026-12-14
+
+PR #60 merged at 6a3d26fff0e4ca281cbfe1bcdd64a18da12eedd0. Pre-merge SQL/repository CI 49228456428 / 49228456501 and post-merge 49232657272 / 49232657271 all succeeded. Exact reviewed blob 43c99af2f01822e566f7fcb0ef1e73008b7c33dc applied as 20261214071016_pay_04_post_lock_authorization; filename reconciled unchanged. Verified post-lock check present and no direct authenticated/anonymous execute on shared helper. Three transactions, four allocations, LKR 6400 recorded, six obligations and 330 audit events unchanged. Existing security advisor findings unchanged (one private registration no-policy info, 20 authenticated GraphQL discoverable tables, leaked-password protection disabled). No financial writes or production changes.
