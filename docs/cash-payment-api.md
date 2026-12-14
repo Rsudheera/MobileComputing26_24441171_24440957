@@ -1,6 +1,6 @@
 # PAY-03.3 — Atomic cash recording RPC
 
-Candidate only; not deployed. Authorized institute owners and staff with PAYMENT_RECORD can record physical cash against one student's selected positive fee obligations. Full settlement only, no partial payments or surplus, no card or online payment method. Existing historical obligations remain payable even if their student/class is archived; this preserves collection of previous charges and does not reopen enrolment. No actual fee payments made by this PR.
+Deployed to development. Authorized institute owners and staff with PAYMENT_RECORD can record physical cash against one student's selected positive fee obligations. Full settlement only, no partial payments or surplus, no card or online payment method. Existing historical obligations remain payable even if their student/class is archived; this preserves collection of previous charges and does not reopen enrolment. No actual fee payments made by this PR.
 
 POST /rest/v1/rpc/record_cash_payment using publishable key and current signed-in user JWT:
 
@@ -27,4 +27,10 @@ A different authorized collector must use payment history to reconcile uncertain
 
 ## Release boundaries
 
-Do not enable real collection in Flutter yet: PAY-03.5 must replace provisional GENERATED_OBLIGATIONS_ONLY balances with ledger-derived balances; PAY-03.6 adds history/receipt read APIs; receipt documents/card activation, adjustments and offline recording are downstream. No new provider or notification calls. No cash reversals, refunds, discretionary discounts, grace or waiver. Tests are rollback-only SQL, cover owner and staff, exact total, duplicates, tenant/identity errors, zero and fractional-cent amounts, replay and mismatch, revoked/invalid session, atomic audit count and deferred checks. CI pending; hosted HTTP, parallel stress and real device tests not run. Review before deploying development; no production changes.
+Do not enable real collection in Flutter yet: PAY-03.5 must replace provisional GENERATED_OBLIGATIONS_ONLY balances with ledger-derived balances; PAY-03.6 adds history/receipt read APIs; receipt documents/card activation, adjustments and offline recording are downstream. No new provider or notification calls. No cash reversals, refunds, discretionary discounts, grace or waiver. Tests are rollback-only SQL, cover owner and staff, exact total, duplicates, tenant/identity errors, zero and fractional-cent amounts, replay and mismatch, revoked/invalid session, atomic audit count and deferred checks. Pre-merge and post-merge CI passed; hosted HTTP, parallel stress and real device tests not run. Review before deploying development; no production changes.
+
+## Verified development deployment — 2026-12-14
+
+PR #53 merged at 1a2227a196fe80511daaa8f079b7d9bf8c0b768d. Both post-merge workflows passed (49220275018 SQL regression / 49220275054 repository checks). The exact reviewed blob 63c5fd68655c015dd00a3e6c3636fd55fdfa8253 was applied as 20261214053614_pay_03_cash_payment_api; filename reconciled unchanged. Verified public invoker, authenticated execute and no anonymous execute. Zero transactions and allocations, two unchanged synthetic fee obligations and 297 unchanged audit records across deployment. Existing advisor findings remain: 20 authenticated GraphQL discoverable tables, private registration no-policy info and leaked-password protection warning. No production change or payment recording during deployment.
+
+PAY-03.4 adds a shared selection validator and nonbinding [cash settlement preview](cash-settlement-validation.md); replay and final confirmation remain in record_cash_payment.
