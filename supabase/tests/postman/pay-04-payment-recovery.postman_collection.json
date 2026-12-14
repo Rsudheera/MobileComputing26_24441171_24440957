@@ -1,0 +1,1643 @@
+{
+  "info": {
+    "name": "PAY-04.5 — Interrupted payment recovery acceptance",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Development-only, nonmutating payment recovery acceptance using the retained owner-collected PAY-03.7 archived synthetic ledger. No record_cash_payment calls, no new fixtures."
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const req=[\"baseUrl\",\"publishableKey\",\"ownerAEmail\",\"ownerAPassword\",\"ownerBEmail\",\"ownerBPassword\",\"staffEmail\",\"staffPassword\",\"ownerAInstituteId\",\"ownerBInstituteId\"];",
+          "const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+          "if(req.some(k=>!pm.environment.get(k))||pm.environment.get(\"baseUrl\")!==\"https://gbyvposqacszorbagsuy.supabase.co\"||!uuid.test(pm.environment.get(\"ownerAInstituteId\"))||!uuid.test(pm.environment.get(\"ownerBInstituteId\"))||pm.environment.get(\"ownerAInstituteId\")===pm.environment.get(\"ownerBInstituteId\")||[\"payRecoveryDeploymentConfirmed\"].some(k=>pm.environment.get(k)!==\"YES\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Development-only environment, distinct synthetic institutes, recovery deployment confirmation required\");}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Login ownerA",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/v1/token?grant_type=password",
+        "body": {
+          "mode": "raw",
+          "raw": "{{payLogin}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set(\"payReady\",\"NO\");",
+              "[\"A\",\"B\",\"S\"].forEach(k=>{pm.variables.unset(\"payToken\"+k);pm.variables.unset(\"payUser\"+k);});",
+              "[\"p4Headers\",\"p4Details\",\"p4Intents\",\"p4Body\",\"p4Missing\",\"p4OwnerMembership\",\"p4Recovered\"].forEach(k=>pm.variables.unset(k));",
+              "pm.variables.set(\"payLogin\",JSON.stringify({email:pm.environment.get(\"ownerAEmail\"),password:pm.environment.get(\"ownerAPassword\")}));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&typeof b.access_token===\"string\"&&!!b.user?.id,\"ownerA authenticated\");put(\"payTokenA\",b.access_token);put(\"payUserA\",b.user.id);pm.variables.unset(\"payLogin\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Login ownerB",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/v1/token?grant_type=password",
+        "body": {
+          "mode": "raw",
+          "raw": "{{payLogin}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set(\"payLogin\",JSON.stringify({email:pm.environment.get(\"ownerBEmail\"),password:pm.environment.get(\"ownerBPassword\")}));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&typeof b.access_token===\"string\"&&!!b.user?.id,\"ownerB authenticated\");put(\"payTokenB\",b.access_token);put(\"payUserB\",b.user.id);pm.variables.unset(\"payLogin\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Login staff",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/v1/token?grant_type=password",
+        "body": {
+          "mode": "raw",
+          "raw": "{{payLogin}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set(\"payLogin\",JSON.stringify({email:pm.environment.get(\"staffEmail\"),password:pm.environment.get(\"staffPassword\")}));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&typeof b.access_token===\"string\"&&!!b.user?.id,\"staff authenticated\");put(\"payTokenS\",b.access_token);put(\"payUserS\",b.user.id);pm.variables.unset(\"payLogin\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify synthetic institute A",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/institutes?id=eq.{{ownerAInstituteId}}&select=id,name,timezone,status"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&Array.isArray(b)&&b.length===1&&b[0].id===pm.environment.get(\"ownerAInstituteId\")&&b[0].name.startsWith(\"Synthetic integration ownerA \")&&b[0].timezone===\"Asia/Colombo\"&&b[0].status===\"ACTIVE\",\"Synthetic institute A verified\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify synthetic institute B",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenB}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/institutes?id=eq.{{ownerBInstituteId}}&select=id,name,timezone,status"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&Array.isArray(b)&&b.length===1&&b[0].id===pm.environment.get(\"ownerBInstituteId\")&&b[0].name.startsWith(\"Synthetic integration ownerB \")&&b[0].timezone===\"Asia/Colombo\"&&b[0].status===\"ACTIVE\",\"Synthetic institute B verified\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify membership A",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/institute_memberships?institute_id=eq.{{ownerAInstituteId}}&user_id=eq.{{payUserA}}&select=id,role,status"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&Array.isArray(b)&&b.length===1&&b[0].role===\"OWNER_ADMIN\"&&b[0].status===\"ACTIVE\",\"Active OWNER_ADMIN membership\");",
+              "put(\"p4OwnerMembership\",b[0].id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify membership B",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenB}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/institute_memberships?institute_id=eq.{{ownerBInstituteId}}&user_id=eq.{{payUserB}}&select=id,role,status"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&Array.isArray(b)&&b.length===1&&b[0].role===\"OWNER_ADMIN\"&&b[0].status===\"ACTIVE\",\"Active OWNER_ADMIN membership\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify membership S",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenS}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/institute_memberships?institute_id=eq.{{ownerAInstituteId}}&user_id=eq.{{payUserS}}&select=id,role,status"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&Array.isArray(b)&&b.length===1&&b[0].role===\"ADMIN_STAFF\"&&b[0].status===\"ACTIVE\",\"Active ADMIN_STAFF membership\");ok(new Set([get(\"payUserA\"),get(\"payUserB\"),get(\"payUserS\")]).size===3,\"Distinct accounts\");put(\"payStaffMembership\",b[0].id);put(\"payReady\",\"YES\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Determine staff payment permission",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/membership_permissions?institute_id=eq.{{ownerAInstituteId}}&membership_id=eq.{{payStaffMembership}}&permission_code=eq.PAYMENT_RECORD&select=permission_code"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&Array.isArray(b)&&b.length<=1,\"Staff permission inspected without mutation\");put(\"payStaffPayment\",b.length===1?\"YES\":\"NO\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read existing synthetic payment headers",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/payment_transactions?institute_id=eq.{{ownerAInstituteId}}&external_reference=eq.Synthetic%20PAY-03.7&select=*&order=id.asc"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "let b;try{b=pm.response.json()}catch(e){b=null}const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const cents=x=>Math.round(Number(x)*100);const canon=x=>Array.isArray(x)?x.map(canon):x&&typeof x===\"object\"?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canon(x[k])])):x;const same=(a,b)=>JSON.stringify(canon(a))===JSON.stringify(canon(b));const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+              "ok(pm.response.code===200&&Array.isArray(b)&&b.length===3&&b.every(t=>t.institute_id===pm.environment.get(\"ownerAInstituteId\")&&t.external_reference===\"Synthetic PAY-03.7\"&&t.method===\"CASH\"&&t.currency===\"LKR\"&&uuid.test(t.id)&&uuid.test(t.idempotency_key)&&uuid.test(t.student_id)&&t.collected_by_membership_id===get(\"p4OwnerMembership\")&&/^RCPT-[0-9A-F]{32}$/.test(t.receipt_number))&&new Set(b.map(t=>t.idempotency_key)).size===3&&b.reduce((n,t)=>n+cents(t.amount),0)===640000,\"Exactly three known owner-collected synthetic payment headers\");put(\"p4Headers\",JSON.stringify(b));put(\"p4Details\",\"[]\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify archived fixture receipt 1",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/get_payment_details",
+        "body": {
+          "mode": "raw",
+          "raw": "{{p4Body}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const t=JSON.parse(pm.variables.get(\"p4Headers\"))[0];pm.variables.set(\"p4Body\",JSON.stringify({target_institute_id:pm.environment.get(\"ownerAInstituteId\"),target_transaction_id:t.id}));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "let b;try{b=pm.response.json()}catch(e){b=null}const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const cents=x=>Math.round(Number(x)*100);const canon=x=>Array.isArray(x)?x.map(canon):x&&typeof x===\"object\"?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canon(x[k])])):x;const same=(a,b)=>JSON.stringify(canon(a))===JSON.stringify(canon(b));const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+              "const t=JSON.parse(get(\"p4Headers\"))[0];ok(pm.response.code===200&&b.transaction.id===t.id&&b.transaction.receipt_number===t.receipt_number&&b.student.id===t.student_id&&b.student.active===false&&b.student.student_code.startsWith(\"PAY3-\")&&Array.isArray(b.allocations)&&b.allocations.length>=1&&b.allocations.length<=2&&b.allocations.every(a=>uuid.test(a.obligation_id)&&a.class_code.startsWith(\"PAY3-\"))&&b.allocations.reduce((n,a)=>n+cents(a.amount),0)===cents(t.amount),\"Verified archived synthetic student and allocations\");const d=JSON.parse(get(\"p4Details\"));d.push(b);put(\"p4Details\",JSON.stringify(d));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify archived fixture receipt 2",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/get_payment_details",
+        "body": {
+          "mode": "raw",
+          "raw": "{{p4Body}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const t=JSON.parse(pm.variables.get(\"p4Headers\"))[1];pm.variables.set(\"p4Body\",JSON.stringify({target_institute_id:pm.environment.get(\"ownerAInstituteId\"),target_transaction_id:t.id}));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "let b;try{b=pm.response.json()}catch(e){b=null}const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const cents=x=>Math.round(Number(x)*100);const canon=x=>Array.isArray(x)?x.map(canon):x&&typeof x===\"object\"?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canon(x[k])])):x;const same=(a,b)=>JSON.stringify(canon(a))===JSON.stringify(canon(b));const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+              "const t=JSON.parse(get(\"p4Headers\"))[1];ok(pm.response.code===200&&b.transaction.id===t.id&&b.transaction.receipt_number===t.receipt_number&&b.student.id===t.student_id&&b.student.active===false&&b.student.student_code.startsWith(\"PAY3-\")&&Array.isArray(b.allocations)&&b.allocations.length>=1&&b.allocations.length<=2&&b.allocations.every(a=>uuid.test(a.obligation_id)&&a.class_code.startsWith(\"PAY3-\"))&&b.allocations.reduce((n,a)=>n+cents(a.amount),0)===cents(t.amount),\"Verified archived synthetic student and allocations\");const d=JSON.parse(get(\"p4Details\"));d.push(b);put(\"p4Details\",JSON.stringify(d));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify archived fixture receipt 3",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/get_payment_details",
+        "body": {
+          "mode": "raw",
+          "raw": "{{p4Body}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const t=JSON.parse(pm.variables.get(\"p4Headers\"))[2];pm.variables.set(\"p4Body\",JSON.stringify({target_institute_id:pm.environment.get(\"ownerAInstituteId\"),target_transaction_id:t.id}));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "let b;try{b=pm.response.json()}catch(e){b=null}const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const cents=x=>Math.round(Number(x)*100);const canon=x=>Array.isArray(x)?x.map(canon):x&&typeof x===\"object\"?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canon(x[k])])):x;const same=(a,b)=>JSON.stringify(canon(a))===JSON.stringify(canon(b));const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+              "const t=JSON.parse(get(\"p4Headers\"))[2];ok(pm.response.code===200&&b.transaction.id===t.id&&b.transaction.receipt_number===t.receipt_number&&b.student.id===t.student_id&&b.student.active===false&&b.student.student_code.startsWith(\"PAY3-\")&&Array.isArray(b.allocations)&&b.allocations.length>=1&&b.allocations.length<=2&&b.allocations.every(a=>uuid.test(a.obligation_id)&&a.class_code.startsWith(\"PAY3-\"))&&b.allocations.reduce((n,a)=>n+cents(a.amount),0)===cents(t.amount),\"Verified archived synthetic student and allocations\");const d=JSON.parse(get(\"p4Details\"));d.push(b);put(\"p4Details\",JSON.stringify(d));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Recover original single payment",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/recover_cash_payment",
+        "body": {
+          "mode": "raw",
+          "raw": "{{p4Body}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "{const ts=JSON.parse(pm.variables.get(\"p4Headers\")),ds=JSON.parse(pm.variables.get(\"p4Details\"));if(ds.length!==3||ds.reduce((n,d)=>n+d.allocations.length,0)!==4||ds.filter(d=>d.allocations.length===2).length!==1||new Set(ts.map(t=>t.student_id)).size!==2){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Unexpected fixture allocation shape\");}const intents=ts.map((t,i)=>({target_institute_id:t.institute_id,target_student_id:t.student_id,obligation_ids:ds[i].allocations.map(a=>a.obligation_id).sort(),request_id:t.idempotency_key,confirmed_amount:Number(t.amount),payment_reference:t.external_reference}));pm.variables.set(\"p4Intents\",JSON.stringify(intents));}",
+              "const intents=JSON.parse(pm.variables.get(\"p4Intents\"));const p=JSON.parse(JSON.stringify(intents.find(p=>p.obligation_ids.length===1)));pm.variables.set(\"p4Body\",JSON.stringify(p));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "let b;try{b=pm.response.json()}catch(e){b=null}const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const cents=x=>Math.round(Number(x)*100);const canon=x=>Array.isArray(x)?x.map(canon):x&&typeof x===\"object\"?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canon(x[k])])):x;const same=(a,b)=>JSON.stringify(canon(a))===JSON.stringify(canon(b));const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+              "const p=JSON.parse(get(\"p4Body\"));const t=JSON.parse(get(\"p4Headers\")).find(t=>t.idempotency_key===p.request_id);ok(pm.response.code===200&&b.status===\"COMMITTED\"&&same(b.transaction,t)&&b.allocations.length===1&&b.allocations[0].obligation_id===p.obligation_ids[0],\"Original single receipt recovered\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Recover original multi-obligation payment",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/recover_cash_payment",
+        "body": {
+          "mode": "raw",
+          "raw": "{{p4Body}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const intents=JSON.parse(pm.variables.get(\"p4Intents\"));const p=JSON.parse(JSON.stringify(intents.find(p=>p.obligation_ids.length===2)));pm.variables.set(\"p4Body\",JSON.stringify(p));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "let b;try{b=pm.response.json()}catch(e){b=null}const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const cents=x=>Math.round(Number(x)*100);const canon=x=>Array.isArray(x)?x.map(canon):x&&typeof x===\"object\"?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canon(x[k])])):x;const same=(a,b)=>JSON.stringify(canon(a))===JSON.stringify(canon(b));const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+              "const p=JSON.parse(get(\"p4Body\"));const t=JSON.parse(get(\"p4Headers\")).find(t=>t.idempotency_key===p.request_id);ok(pm.response.code===200&&b.status===\"COMMITTED\"&&same(b.transaction,t)&&b.allocations.length===2&&same(b.allocations.map(a=>a.obligation_id).sort(),p.obligation_ids.slice().sort())&&b.allocations.reduce((n,a)=>n+cents(a.amount),0)===cents(t.amount),\"Original multi-item receipt recovered\");put(\"p4Recovered\",JSON.stringify(b));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Recover normalized original intent",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/recover_cash_payment",
+        "body": {
+          "mode": "raw",
+          "raw": "{{p4Body}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const intents=JSON.parse(pm.variables.get(\"p4Intents\"));const p=JSON.parse(JSON.stringify(intents.find(p=>p.obligation_ids.length===2)));p.obligation_ids.reverse();p.payment_reference=\" \"+p.payment_reference+\" \";pm.variables.set(\"p4Body\",JSON.stringify(p));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "let b;try{b=pm.response.json()}catch(e){b=null}const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const cents=x=>Math.round(Number(x)*100);const canon=x=>Array.isArray(x)?x.map(canon):x&&typeof x===\"object\"?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canon(x[k])])):x;const same=(a,b)=>JSON.stringify(canon(a))===JSON.stringify(canon(b));const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+              "ok(pm.response.code===200&&same(b,JSON.parse(get(\"p4Recovered\"))),\"Order and whitespace do not change recovery\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Unknown key returns NOT_FOUND",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/recover_cash_payment",
+        "body": {
+          "mode": "raw",
+          "raw": "{{p4Body}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const intents=JSON.parse(pm.variables.get(\"p4Intents\"));const p=JSON.parse(JSON.stringify(intents.find(p=>p.obligation_ids.length===2)));p.request_id=pm.variables.replaceIn(\"{{$guid}}\");pm.variables.set(\"p4Missing\",p.request_id);pm.variables.set(\"p4Body\",JSON.stringify(p));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "let b;try{b=pm.response.json()}catch(e){b=null}const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const cents=x=>Math.round(Number(x)*100);const canon=x=>Array.isArray(x)?x.map(canon):x&&typeof x===\"object\"?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canon(x[k])])):x;const same=(a,b)=>JSON.stringify(canon(a))===JSON.stringify(canon(b));const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+              "ok(pm.response.code===200&&same(b,{status:\"NOT_FOUND\",transaction:null,allocations:[]}),\"Unknown request does not infer payment from settled obligations\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Repeat unknown key remains NOT_FOUND",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/recover_cash_payment",
+        "body": {
+          "mode": "raw",
+          "raw": "{{p4Body}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const intents=JSON.parse(pm.variables.get(\"p4Intents\"));const p=JSON.parse(JSON.stringify(intents.find(p=>p.obligation_ids.length===2)));p.request_id=pm.variables.get(\"p4Missing\");pm.variables.set(\"p4Body\",JSON.stringify(p));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "let b;try{b=pm.response.json()}catch(e){b=null}const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const cents=x=>Math.round(Number(x)*100);const canon=x=>Array.isArray(x)?x.map(canon):x&&typeof x===\"object\"?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canon(x[k])])):x;const same=(a,b)=>JSON.stringify(canon(a))===JSON.stringify(canon(b));const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+              "ok(pm.response.code===200&&same(b,{status:\"NOT_FOUND\",transaction:null,allocations:[]}),\"Read-only missing intent remains missing\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Changed amount rejected",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/recover_cash_payment",
+        "body": {
+          "mode": "raw",
+          "raw": "{{p4Body}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const intents=JSON.parse(pm.variables.get(\"p4Intents\"));const p=JSON.parse(JSON.stringify(intents.find(p=>p.obligation_ids.length===2)));p.confirmed_amount+=1;pm.variables.set(\"p4Body\",JSON.stringify(p));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "let b;try{b=pm.response.json()}catch(e){b=null}const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const cents=x=>Math.round(Number(x)*100);const canon=x=>Array.isArray(x)?x.map(canon):x&&typeof x===\"object\"?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canon(x[k])])):x;const same=(a,b)=>JSON.stringify(canon(a))===JSON.stringify(canon(b));const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+              "ok(pm.response.code>=400&&pm.response.code<500&&b?.code===\"22023\"&&b.details===\"PAYMENT_REQUEST_CONFLICT\",\"Changed amount conflicts with committed intent\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Changed reference rejected",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/recover_cash_payment",
+        "body": {
+          "mode": "raw",
+          "raw": "{{p4Body}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const intents=JSON.parse(pm.variables.get(\"p4Intents\"));const p=JSON.parse(JSON.stringify(intents.find(p=>p.obligation_ids.length===2)));p.payment_reference=\"Changed PAY-04.5 reference\";pm.variables.set(\"p4Body\",JSON.stringify(p));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "let b;try{b=pm.response.json()}catch(e){b=null}const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const cents=x=>Math.round(Number(x)*100);const canon=x=>Array.isArray(x)?x.map(canon):x&&typeof x===\"object\"?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canon(x[k])])):x;const same=(a,b)=>JSON.stringify(canon(a))===JSON.stringify(canon(b));const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+              "ok(pm.response.code>=400&&pm.response.code<500&&b?.code===\"22023\"&&b.details===\"PAYMENT_REQUEST_CONFLICT\",\"Changed reference conflicts\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Changed selection rejected",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/recover_cash_payment",
+        "body": {
+          "mode": "raw",
+          "raw": "{{p4Body}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const intents=JSON.parse(pm.variables.get(\"p4Intents\"));const p=JSON.parse(JSON.stringify(intents.find(p=>p.obligation_ids.length===2)));p.obligation_ids.pop();pm.variables.set(\"p4Body\",JSON.stringify(p));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "let b;try{b=pm.response.json()}catch(e){b=null}const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const cents=x=>Math.round(Number(x)*100);const canon=x=>Array.isArray(x)?x.map(canon):x&&typeof x===\"object\"?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canon(x[k])])):x;const same=(a,b)=>JSON.stringify(canon(a))===JSON.stringify(canon(b));const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+              "ok(pm.response.code>=400&&pm.response.code<500&&b?.code===\"22023\"&&b.details===\"PAYMENT_REQUEST_CONFLICT\",\"Changed obligation selection conflicts\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Changed student rejected",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/recover_cash_payment",
+        "body": {
+          "mode": "raw",
+          "raw": "{{p4Body}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const intents=JSON.parse(pm.variables.get(\"p4Intents\"));const p=JSON.parse(JSON.stringify(intents.find(p=>p.obligation_ids.length===2)));p.target_student_id=intents.find(x=>x.target_student_id!==p.target_student_id).target_student_id;pm.variables.set(\"p4Body\",JSON.stringify(p));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "let b;try{b=pm.response.json()}catch(e){b=null}const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const cents=x=>Math.round(Number(x)*100);const canon=x=>Array.isArray(x)?x.map(canon):x&&typeof x===\"object\"?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canon(x[k])])):x;const same=(a,b)=>JSON.stringify(canon(a))===JSON.stringify(canon(b));const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+              "ok(pm.response.code>=400&&pm.response.code<500&&b?.code===\"22023\"&&b.details===\"PAYMENT_REQUEST_CONFLICT\",\"Different student conflicts\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Duplicate selection rejected",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/recover_cash_payment",
+        "body": {
+          "mode": "raw",
+          "raw": "{{p4Body}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const intents=JSON.parse(pm.variables.get(\"p4Intents\"));const p=JSON.parse(JSON.stringify(intents.find(p=>p.obligation_ids.length===2)));p.obligation_ids=[p.obligation_ids[0],p.obligation_ids[0]];pm.variables.set(\"p4Body\",JSON.stringify(p));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "let b;try{b=pm.response.json()}catch(e){b=null}const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const cents=x=>Math.round(Number(x)*100);const canon=x=>Array.isArray(x)?x.map(canon):x&&typeof x===\"object\"?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canon(x[k])])):x;const same=(a,b)=>JSON.stringify(canon(a))===JSON.stringify(canon(b));const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+              "ok(pm.response.code>=400&&pm.response.code<500&&b?.code===\"22023\"&&b.details===\"INVALID_PAYMENT_SELECTION\",\"Duplicate obligation IDs rejected\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Null key rejected",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/recover_cash_payment",
+        "body": {
+          "mode": "raw",
+          "raw": "{{p4Body}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const intents=JSON.parse(pm.variables.get(\"p4Intents\"));const p=JSON.parse(JSON.stringify(intents.find(p=>p.obligation_ids.length===2)));p.request_id=null;pm.variables.set(\"p4Body\",JSON.stringify(p));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "let b;try{b=pm.response.json()}catch(e){b=null}const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const cents=x=>Math.round(Number(x)*100);const canon=x=>Array.isArray(x)?x.map(canon):x&&typeof x===\"object\"?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canon(x[k])])):x;const same=(a,b)=>JSON.stringify(canon(a))===JSON.stringify(canon(b));const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+              "ok(pm.response.code>=400&&pm.response.code<500&&b?.code===\"22023\"&&b.details===\"INVALID_PAYMENT_SELECTION\",\"Null key rejected\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Foreign owner denied",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenB}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/recover_cash_payment",
+        "body": {
+          "mode": "raw",
+          "raw": "{{p4Body}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const intents=JSON.parse(pm.variables.get(\"p4Intents\"));const p=JSON.parse(JSON.stringify(intents.find(p=>p.obligation_ids.length===2)));pm.variables.set(\"p4Body\",JSON.stringify(p));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "let b;try{b=pm.response.json()}catch(e){b=null}const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const cents=x=>Math.round(Number(x)*100);const canon=x=>Array.isArray(x)?x.map(canon):x&&typeof x===\"object\"?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canon(x[k])])):x;const same=(a,b)=>JSON.stringify(canon(a))===JSON.stringify(canon(b));const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+              "ok(pm.response.code>=400&&pm.response.code<500&&b?.code===\"42501\",\"Other institute owner cannot recover\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Staff cannot recover another collector's key",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenS}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/recover_cash_payment",
+        "body": {
+          "mode": "raw",
+          "raw": "{{p4Body}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const intents=JSON.parse(pm.variables.get(\"p4Intents\"));const p=JSON.parse(JSON.stringify(intents.find(p=>p.obligation_ids.length===2)));pm.variables.set(\"p4Body\",JSON.stringify(p));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "let b;try{b=pm.response.json()}catch(e){b=null}const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const cents=x=>Math.round(Number(x)*100);const canon=x=>Array.isArray(x)?x.map(canon):x&&typeof x===\"object\"?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canon(x[k])])):x;const same=(a,b)=>JSON.stringify(canon(a))===JSON.stringify(canon(b));const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+              "if(get(\"payStaffPayment\")===\"YES\"){ok(pm.response.code>=400&&pm.response.code<500&&b?.code===\"22023\"&&b.details===\"PAYMENT_REQUEST_CONFLICT\",\"Other collector cannot recover original intent\");}else{ok(pm.response.code>=400&&pm.response.code<500&&b?.code===\"42501\",\"Restricted staff denied\");}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Anonymous recovery denied",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/recover_cash_payment",
+        "body": {
+          "mode": "raw",
+          "raw": "{{p4Body}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const intents=JSON.parse(pm.variables.get(\"p4Intents\"));const p=JSON.parse(JSON.stringify(intents.find(p=>p.obligation_ids.length===2)));pm.variables.set(\"p4Body\",JSON.stringify(p));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "let b;try{b=pm.response.json()}catch(e){b=null}const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const cents=x=>Math.round(Number(x)*100);const canon=x=>Array.isArray(x)?x.map(canon):x&&typeof x===\"object\"?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canon(x[k])])):x;const same=(a,b)=>JSON.stringify(canon(a))===JSON.stringify(canon(b));const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+              "ok([401,403,404].includes(pm.response.code),\"Anonymous recovery denied\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Invalid JWT recovery denied",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer invalid-pay04-fixture-token"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/recover_cash_payment",
+        "body": {
+          "mode": "raw",
+          "raw": "{{p4Body}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const intents=JSON.parse(pm.variables.get(\"p4Intents\"));const p=JSON.parse(JSON.stringify(intents.find(p=>p.obligation_ids.length===2)));pm.variables.set(\"p4Body\",JSON.stringify(p));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "let b;try{b=pm.response.json()}catch(e){b=null}const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const cents=x=>Math.round(Number(x)*100);const canon=x=>Array.isArray(x)?x.map(canon):x&&typeof x===\"object\"?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canon(x[k])])):x;const same=(a,b)=>JSON.stringify(canon(a))===JSON.stringify(canon(b));const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+              "ok([401,403].includes(pm.response.code),\"Invalid token denied\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify unchanged synthetic ledger",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/payment_transactions?institute_id=eq.{{ownerAInstituteId}}&external_reference=eq.Synthetic%20PAY-03.7&select=*&order=id.asc"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "let b;try{b=pm.response.json()}catch(e){b=null}const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const cents=x=>Math.round(Number(x)*100);const canon=x=>Array.isArray(x)?x.map(canon):x&&typeof x===\"object\"?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canon(x[k])])):x;const same=(a,b)=>JSON.stringify(canon(a))===JSON.stringify(canon(b));const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+              "ok(pm.response.code===200&&same(b,JSON.parse(get(\"p4Headers\"))),\"All three immutable payment headers unchanged\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify unchanged receipt 1",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/get_payment_details",
+        "body": {
+          "mode": "raw",
+          "raw": "{{p4Body}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const t=JSON.parse(pm.variables.get(\"p4Headers\"))[0];pm.variables.set(\"p4Body\",JSON.stringify({target_institute_id:pm.environment.get(\"ownerAInstituteId\"),target_transaction_id:t.id}));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "let b;try{b=pm.response.json()}catch(e){b=null}const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const cents=x=>Math.round(Number(x)*100);const canon=x=>Array.isArray(x)?x.map(canon):x&&typeof x===\"object\"?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canon(x[k])])):x;const same=(a,b)=>JSON.stringify(canon(a))===JSON.stringify(canon(b));const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+              "ok(pm.response.code===200&&same(b,JSON.parse(get(\"p4Details\"))[0]),\"Original receipt and allocations unchanged\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify unchanged receipt 2",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/get_payment_details",
+        "body": {
+          "mode": "raw",
+          "raw": "{{p4Body}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const t=JSON.parse(pm.variables.get(\"p4Headers\"))[1];pm.variables.set(\"p4Body\",JSON.stringify({target_institute_id:pm.environment.get(\"ownerAInstituteId\"),target_transaction_id:t.id}));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "let b;try{b=pm.response.json()}catch(e){b=null}const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const cents=x=>Math.round(Number(x)*100);const canon=x=>Array.isArray(x)?x.map(canon):x&&typeof x===\"object\"?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canon(x[k])])):x;const same=(a,b)=>JSON.stringify(canon(a))===JSON.stringify(canon(b));const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+              "ok(pm.response.code===200&&same(b,JSON.parse(get(\"p4Details\"))[1]),\"Original receipt and allocations unchanged\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify unchanged receipt 3",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/get_payment_details",
+        "body": {
+          "mode": "raw",
+          "raw": "{{p4Body}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const t=JSON.parse(pm.variables.get(\"p4Headers\"))[2];pm.variables.set(\"p4Body\",JSON.stringify({target_institute_id:pm.environment.get(\"ownerAInstituteId\"),target_transaction_id:t.id}));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "let b;try{b=pm.response.json()}catch(e){b=null}const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const cents=x=>Math.round(Number(x)*100);const canon=x=>Array.isArray(x)?x.map(canon):x&&typeof x===\"object\"?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canon(x[k])])):x;const same=(a,b)=>JSON.stringify(canon(a))===JSON.stringify(canon(b));const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+              "ok(pm.response.code===200&&same(b,JSON.parse(get(\"p4Details\"))[2]),\"Original receipt and allocations unchanged\");put(\"payReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"payToken\"+k));[\"p4Headers\",\"p4Details\",\"p4Intents\",\"p4Body\",\"p4Missing\",\"p4Recovered\"].forEach(k=>pm.variables.unset(k));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
