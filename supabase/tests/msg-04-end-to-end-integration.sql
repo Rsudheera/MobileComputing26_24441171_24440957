@@ -15,6 +15,9 @@ begin
  perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
  perform set_config('request.jwt.claims',jsonb_build_object('sub','00000000-0000-0000-0000-000000000001','role','authenticated','session_id','00000000-0000-0000-0000-000000000002','is_anonymous',false)::text,true);
 end $$;
+-- The shared fixture checked all deferred constraints immediately. Restore
+-- the payment constraints' normal transaction semantics for a new payment.
+set constraints public.payment_header_total_check, public.payment_item_total_check deferred;
 -- Trusted integration transaction calls the same permission-checked business
 -- RPCs as the client. Capture is intentionally called only by the DB producer.
 do $$
@@ -105,7 +108,9 @@ begin
  perform set_config('msge2e.events',(select jsonb_agg(to_jsonb(t) order by t.id)::text from app_private.notification_events t),true);
  perform set_config('msge2e.deliveries',(select jsonb_agg(to_jsonb(t) order by t.id)::text from app_private.notification_deliveries t),true);
 end $$;
-do $$
+-- Validate the complete newly allocated payment before dispatching any intent.
+set constraints public.payment_header_total_check, public.payment_item_total_check immediate;
+do $
 declare i uuid:=current_setting('attclose.ia')::uuid; ib uuid:=current_setting('attclose.ib')::uuid;
  p jsonb; q jsonb; k integer; drained boolean:=false; row_rec record; envelope jsonb; receipt jsonb; repeated jsonb; reported text; n bigint;
 begin
