@@ -106,15 +106,15 @@ revoke all on function app_private.class_card_issuance_metadata(uuid,uuid) from 
 -- lifecycle only; scan must still check selected session/date and enrolment.
 create function app_private.class_card_status(card app_private.class_card_tokens,local_today date,period_end date)
 returns text language sql immutable security invoker set search_path='' as $$
- select case when card.lifecycle_status<>'ACTIVE' then card.lifecycle_status
+ select case when (card).lifecycle_status<>'ACTIVE' then (card).lifecycle_status
  when local_today>=period_end then 'EXPIRED' else 'ACTIVE' end
 $$;
 revoke all on function app_private.class_card_status(app_private.class_card_tokens,date,date) from public,anon,authenticated;
 create function app_private.class_card_public_metadata(card app_private.class_card_tokens,local_today date,period_end date)
 returns jsonb language sql immutable security invoker set search_path='' as $$
- select jsonb_build_object('card_id',card.id,'obligation_id',card.obligation_id,'version',card.version,
- 'replaces_card_id',card.replaces_card_id,'card_status',app_private.class_card_status(card,local_today,period_end),
- 'issued_at',card.issued_at,'closed_at',card.closed_at,'close_reason',card.close_reason)
+ select jsonb_build_object('card_id',(card).id,'obligation_id',(card).obligation_id,'version',(card).version,
+ 'replaces_card_id',(card).replaces_card_id,'card_status',app_private.class_card_status(card,local_today,period_end),
+ 'issued_at',(card).issued_at,'closed_at',(card).closed_at,'close_reason',(card).close_reason)
 $$;
 revoke all on function app_private.class_card_public_metadata(app_private.class_card_tokens,date,date) from public,anon,authenticated;
 
@@ -197,7 +197,7 @@ begin
  and (before_version is null or c.version<before_version) order by c.version desc limit page_size+1),
  page as (select * from windowed order by version desc limit page_size)
  select jsonb_build_object('obligation_id',target_obligation_id,'period_end',p_end,'as_of_date',today,
- 'items',coalesce((select jsonb_agg(app_private.class_card_public_metadata(p,today,p_end) order by (p).version desc) from (select row(w.*)::app_private.class_card_tokens as p from page w) q),'[]'::jsonb),
+ 'items',coalesce((select jsonb_agg(app_private.class_card_public_metadata(q.p,today,p_end) order by (q.p).version desc) from (select row(w.*)::app_private.class_card_tokens as p from page w) q),'[]'::jsonb),
  'has_more',(select count(*)>page_size from windowed),'next_before_version',case when (select count(*)>page_size from windowed) then (select min(version) from page) else null end) into result;
  return result;
 end $$;
