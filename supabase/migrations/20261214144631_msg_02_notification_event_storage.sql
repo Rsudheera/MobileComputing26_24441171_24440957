@@ -85,6 +85,14 @@ language plpgsql security invoker set search_path='' as $$
 declare ev app_private.notification_events%rowtype; rec public.student_notification_recipients%rowtype; required_purpose text;
 begin
  if tg_table_name='notification_events' then
+  if new.payment_id is not null and not exists(select 1 from public.payment_transactions p
+   where p.institute_id=new.institute_id and p.id=new.payment_id
+   and p.collected_by_membership_id=new.source_actor_membership_id and p.collected_at=new.occurred_at)
+   or new.attendance_id is not null and not exists(select 1 from app_private.attendance_records a
+   where a.institute_id=new.institute_id and a.id=new.attendance_id
+   and a.recorded_by_membership_id=new.source_actor_membership_id and a.recorded_at=new.occurred_at
+   and ((new.event_type='ATTENDANCE_PRESENT' and a.status='PRESENT') or (new.event_type='ATTENDANCE_ABSENT' and a.status='ABSENT'))) then
+   raise exception 'Notification source scope mismatch' using errcode='23514',detail='NOTIFICATION_SOURCE_SCOPE'; end if;
   if new.session_change_id is not null and not exists(select 1 from public.session_change_history h
    where h.id=new.session_change_id and h.institute_id=new.institute_id
    and h.changed_by_membership_id=new.source_actor_membership_id and h.changed_at=new.occurred_at
@@ -96,6 +104,13 @@ begin
    raise exception 'Notification event scope or preference mismatch' using errcode='23514',detail='NOTIFICATION_TARGET_SCOPE'; end if;
   if ev.payment_id is not null and not exists(select 1 from public.payment_transactions p where p.institute_id=new.institute_id and p.id=ev.payment_id and p.student_id=new.student_id)
     or ev.attendance_id is not null and not exists(select 1 from app_private.attendance_records a where a.institute_id=new.institute_id and a.id=ev.attendance_id and a.student_id=new.student_id) then
+   raise exception 'Notification target scope mismatch' using errcode='23514',detail='NOTIFICATION_TARGET_SCOPE'; end if;
+  if ev.session_change_id is not null and not exists(
+   select 1 from public.session_change_history h join public.sessions s on s.institute_id=h.institute_id and s.id=h.session_id
+   join public.institutes i on i.id=h.institute_id join public.enrolments e on e.institute_id=s.institute_id and e.class_id=s.class_id
+   where h.institute_id=new.institute_id and h.id=ev.session_change_id and e.student_id=new.student_id
+   and e.start_date<=(h.old_starts_at at time zone i.timezone)::date
+   and (e.end_date is null or e.end_date>(h.old_starts_at at time zone i.timezone)::date)) then
    raise exception 'Notification target scope mismatch' using errcode='23514',detail='NOTIFICATION_TARGET_SCOPE'; end if;
   if new.recipient_id is not null then
    required_purpose:=case when ev.payment_id is not null then 'PAYMENT' when ev.attendance_id is not null then 'ATTENDANCE' else 'CLASS_CHANGE' end;
