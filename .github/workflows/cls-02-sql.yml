@@ -265,3 +265,11 @@ jobs:
         run: |
           set -euo pipefail
           docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci < supabase/tests/ci/cls-02-postconditions.sql
+      - name: Run independent-session payment concurrency regression
+        shell: bash
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          python3 -m py_compile supabase/tests/ci/pay-04-concurrency.py
+          python3 supabase/tests/ci/pay-04-concurrency.py
