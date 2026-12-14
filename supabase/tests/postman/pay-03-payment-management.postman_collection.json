@@ -2,7 +2,7 @@
   "info": {
     "name": "PAY-03.7 — Cash payment integration acceptance",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Development only. Creates permanent synthetic fee and cash ledger records, then archives synthetic people/classes. Requires explicit opt-ins. Run full collection once; see docs/pay-03-http-tests.md."
+    "description": "Development only. 81 ordered requests. Creates four permanent synthetic obligations, three cash transactions and four allocations, then archives synthetic students/classes. Requires explicit opt-ins. Run full collection once; see docs/pay-03-http-tests.md."
   },
   "event": [
     {
@@ -3149,6 +3149,118 @@
       ]
     },
     {
+      "name": "Multi-obligation transaction counted once",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/list_payment_transactions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"from_date\": \"{{payToday}}\",\n  \"to_date_exclusive\": \"{{payTomorrow}}\",\n  \"target_student_id\": \"{{p3S2}}\",\n  \"page_size\": 1\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "let b;try{b=pm.response.json()}catch(e){b=null} const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const cents=x=>Math.round(Number(x)*100);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&b.summary.transaction_count===1&&b.items.length===1&&b.items[0].id===get(\"p3MultiTx\")&&b.items[0].allocation_count===2&&cents(b.summary.collected_total)===cents(get(\"p3Amt3\"))+cents(get(\"p3Amt4\"))&&b.has_more===false,\"One transaction with two allocations counted once\");put(\"p3MultiCollector\",b.items[0].collected_by_membership_id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Collector-filtered payment history",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/list_payment_transactions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"from_date\": \"{{payToday}}\",\n  \"to_date_exclusive\": \"{{payTomorrow}}\",\n  \"target_student_id\": \"{{p3S2}}\",\n  \"page_size\": 1,\n  \"target_collector_membership_id\": \"{{p3MultiCollector}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "let b;try{b=pm.response.json()}catch(e){b=null} const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const cents=x=>Math.round(Number(x)*100);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&b.summary.transaction_count===1&&b.items.length===1&&b.items[0].id===get(\"p3MultiTx\")&&b.items[0].collected_by_membership_id===get(\"p3MultiCollector\"),\"Collector filter matches recorded collector\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
       "name": "Receipt lookup by transaction",
       "request": {
         "auth": {
@@ -3255,6 +3367,62 @@
               "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
               "let b;try{b=pm.response.json()}catch(e){b=null} const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const cents=x=>Math.round(Number(x)*100);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
               "ok(pm.response.code===200&&(same(b,JSON.parse(get('p3Detail')))),\"Exact receipt lookup matches\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Staff receipt access follows payment permission",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{payTokenS}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/get_payment_details",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"target_transaction_id\": \"{{p3Tx1}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "let b;try{b=pm.response.json()}catch(e){b=null} const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const cents=x=>Math.round(Number(x)*100);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "if(get(\"payStaffPayment\")===\"YES\"){ok(pm.response.code===200&&same(b,JSON.parse(get(\"p3Detail\"))),\"Delegated receipt access allowed\");}else{ok(pm.response.code>=400&&pm.response.code<500&&b?.code===\"42501\",\"Restricted receipt access denied\");}"
             ]
           }
         }
