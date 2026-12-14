@@ -1,6 +1,6 @@
 # ATT-03.2 — Manual roster attendance
 
-Candidate migration 20261214131000_att_03_manual_attendance.sql. CI and reviewed development deployment pending.
+Candidate migration 20261214131000_att_03_manual_attendance.sql. Pre-merge and post-merge CI passed; deployed to development.
 
 ## Scope
 
@@ -28,6 +28,10 @@ Existing card_id becomes nullable; constraint requires null for MANUAL_ROSTER an
 
 ## Testing and handoff
 
-Rollback SQL regression uses real paid obligations and current-day/future fixtures: unpaid/ungenerated/zero, wrong tenant/student/session, cancelled/finalised, uncovered date, invalid reason, payment-only staff/invalid session/revoked permission, attendance-only staff manual without a card, manual repeat, QR after manual and manual after QR, revoked QR rejection and unchanged manual duplicate, register projection, exact audit payload/ledger counts, grants and rollback. Expected two attendance rows, two payments/three allocations LKR 5200, two cards, seven audits. No hosted business records created. Candidate runtime CI pending; no claim of passing tests. Dedicated concurrent manual-vs-QR races, rollback/audit-failure coverage and hosted acceptance follow ATT-03.3/04. Current Supabase changelog unavailable (web disabled); connected schema and existing reviewed functions inspected. No SRS/tracker edits or production rollout. Timing policy requires agreement before real use.
+Rollback SQL regression uses real paid obligations and current-day/future fixtures: unpaid/ungenerated/zero, wrong tenant/student/session, cancelled/finalised, uncovered date, invalid reason, payment-only staff/invalid session/revoked permission, attendance-only staff manual without a card, manual repeat, QR after manual and manual after QR, revoked QR rejection and unchanged manual duplicate, register projection, exact audit payload/ledger counts, grants and rollback. Expected two attendance rows, two payments/three allocations LKR 5200, two cards, seven audits. No hosted business records created. Pre-merge and post-merge candidate SQL CI passed. Dedicated concurrent manual-vs-QR races, rollback/audit-failure coverage and hosted acceptance follow ATT-03.3/04. Current Supabase changelog unavailable (web disabled); connected schema and existing reviewed functions inspected. No SRS/tracker edits or production rollout. Timing policy requires agreement before real use.
 
 Frontend: authorized roster selection, verify student identity, show payment status separately, confirm reason, disable action while in flight; display Present only after RECORDED or ALREADY_MARKED acknowledgment. No cached eligibility trust, client-side mutation or notification on retry. Refresh register on completion/ambiguous transport loss; preserve original method and card if already marked. ATT-04 finalisation/absence/corrections and optional notification integration remain separate.
+
+## Verified development deployment — 2026-12-14
+
+PR #78 merged at ed63996384b282765f3d8b3413ede0f44d70d2f5. Pre-merge SQL/repository CI 49291487994 / 49291487932 and post-merge 49291964507 / 49291964549 passed. Exact reviewed blob 8959f42e5f4a5ca2c52445c3eafab53d25127f2b deployed as 20261214130251_att_03_manual_attendance; filename reconciled unchanged. Authenticated execute enabled; anonymous execute and direct attendance access denied; card_id nullable with method constraint. Existing one attendance, seven retired cards, six payment headers, seven allocations, ten obligations, LKR 12400 and 391 audits unchanged. Advisor findings unchanged: three intentional private RLS-without-policy informational findings, 20 authenticated GraphQL discoverable tables and leaked-password protection disabled. No hosted manual check-in or financial write. See [manual/QR concurrency](manual-attendance-concurrency.md).
