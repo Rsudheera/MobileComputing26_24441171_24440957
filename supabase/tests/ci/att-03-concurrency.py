@@ -136,7 +136,7 @@ def main():
           "Baseline attendance table not empty")
     query("create database att03_ci template cls02_ci;", "postgres")
     try:
-        query((ROOT / "supabase/tests/ci/att-02-concurrency-fixtures.sql").read_text(encoding="utf-8").replace("current_database()<>\'att02_ci\'", "current_database()<>\'att03_ci\'"))
+        query((ROOT / "supabase/tests/ci/att-02-concurrency-fixtures.sql").read_text(encoding="utf-8"))
         d = json.loads(query("""
           select jsonb_build_object(
            'ia',(select id from public.institutes where name='Allocation A'),
@@ -303,10 +303,17 @@ def main():
         query(f"update auth.sessions set not_after=null where id={uid(d['ss'])};")
         print("PASS: waiting manual writer rechecks live authorization", flush=True)
 
-        # Register reads also wait for the institute lock and agree with
-        # the committed state, with payment separate from attendance.
+        # Register reads use the same institute lock and expose a consistent
+        # view of committed state, with payment separate from attendance.
         register = f"public.get_session_attendance_register({uid(d['ia'])},{uid(d['ca'])},{uid(d['sess'])})"
-        r = single("manual_register", register)
+        a = actor("register_holder", manual())
+        ready("register_holder", a)
+        b = actor("register_waiter", register, "staff")
+        blocked("register_holder", "register_waiter", a, b)
+        release(a)
+        check(expect(finish(a), "ALREADY_MARKED") == qr_original, "Holder changed attendance")
+        release(b)
+        r = finish(b)
         check(r["summary"]["roster_count"] == 2 and r["summary"]["present_count"] == 2
               and r["summary"]["not_marked_count"] == 0, "Register totals mismatch")
         rows = {row["student_id"]: row for row in r["items"]}
