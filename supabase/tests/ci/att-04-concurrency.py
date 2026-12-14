@@ -217,8 +217,13 @@ def main():
         release(a, "rollback")
         rolled = expect(finish(a), "FINALIZED")
         ready("closure_wait", b)
+        c = actor("closure_commit_wait", close(token))
+        blocked("closure_wait", "closure_commit_wait", b, c)
         release(b)
         committed = expect(finish(b), "FINALIZED")
+        release(c)
+        concurrent_replay = expect(finish(c), "ALREADY_FINALIZED")
+        check(concurrent_replay == dict(committed, status="ALREADY_FINALIZED", created=False), "Concurrent closure replay mismatch")
         check(committed["finalization_id"] != rolled["finalization_id"]
               and committed["finalised_by_membership_id"] == d["mr"]
               and committed["summary"]["absent_count"] == 2, "Rollback or actor mismatch")
