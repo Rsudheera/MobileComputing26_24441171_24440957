@@ -201,6 +201,29 @@ def main():
               and query("select count(*) from app_private.notification_delivery_state where delivery_status='DELIVERED';") == "2",
               "Final simulation/callback evidence mismatch")
         print("PASS: terminal rollback, conflict handling and two simulated deliveries", flush=True)
+        # Worker acquires the same tenant lock without waiting; another tenant
+        # remains independently processable. Rollback permits the same candidate
+        # to be picked again, without leaving a phantom attempt or reservation.
+        worker = f"app_private.run_notification_simulation_step({uid(d['ia'])},'ACCEPTED')"
+        other = query("select id from public.institutes where id<>" + uid(d['ia']) + " and status='ACTIVE' order by id limit 1;")
+        check(bool(other), "Second active institute missing")
+        n = int(query("select count(*) from app_private.notification_queue_events;"))
+        first = start("worker_first", worker)
+        ready("worker_first", first)
+        busy = rpc(worker)
+        check(busy["status"] == "BUSY" and busy["processed"] is False, "Concurrent worker did not skip locked tenant")
+        foreign = rpc(f"app_private.run_notification_simulation_step({uid(other)},'ACCEPTED')")
+        check(foreign["status"] == "NO_WORK", "Independent empty tenant did not remain available")
+        release(first, "rollback")
+        rolled = finish(first)
+        check(rolled["status"] in ("BLOCKED", "SIMULATED")
+              and int(query("select count(*) from app_private.notification_queue_events;")) == n, "Worker rollback leaked evidence")
+        committed = rpc(worker)
+        check(committed["status"] == rolled["status"] and committed["delivery_id"] == rolled["delivery_id"]
+              and int(query("select count(*) from app_private.notification_queue_events;")) == n + 1,
+              "Worker rollback prevented safe recovery or duplicated reservation")
+        print("PASS: worker skips busy tenant, independent tenant proceeds, rollback recovery", flush=True)
+
     finally:
         for process in PROCESSES:
             if process.poll() is None:
