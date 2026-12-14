@@ -61,3 +61,13 @@ jobs:
         run: flutter analyze
       - name: Unit and widget tests
         run: flutter test
+
+  receipt-documents:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test receipt document renderer and authorization forwarding
+        run: node --test supabase/functions/payment-receipt/receipt.test.mjs
