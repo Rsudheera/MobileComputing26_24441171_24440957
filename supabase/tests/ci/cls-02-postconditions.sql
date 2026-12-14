@@ -9,7 +9,8 @@ begin
      or exists(select 1 from public.class_schedule_rules)
      or exists(select 1 from public.sessions)
      or exists(select 1 from public.session_change_history)
-     or exists(select 1 from public.audit_events) then
+     or exists(select 1 from public.audit_events)
+     or exists(select 1 from app_private.class_card_tokens) then
     raise exception 'CLS-02 test fixtures were not rolled back';
   end if;
   if (select count(*) from auth.users) <> 1 or (select count(*) from auth.sessions) <> 1 then
