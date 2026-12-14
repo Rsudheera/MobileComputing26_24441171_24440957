@@ -54,3 +54,7 @@ The present cash writer already uses per-institute request uniqueness, full-allo
 ## Closure
 
 PAY-03.7 acceptance reported passed and financial integrity independently verified; PAY-03.8 verification and handoff authored, pending merge of this documentation-only PR. Close the planned core backend PAY-03 slice after merge, then proceed to PAY-04. No additional Supabase migration required.
+
+## PAY-05.3 successor handoff
+
+The deployed payment capture and receipt document endpoints, current acceptance results and full Flutter implementation sequence are in [PAY-05.3 closure and Flutter handoff](payment-receipt-frontend-handoff.md). Use that current status rather than the earlier provisional release notes above.
