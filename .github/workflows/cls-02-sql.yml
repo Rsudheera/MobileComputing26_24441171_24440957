@@ -350,7 +350,7 @@ jobs:
           PG_CONTAINER: ${{ job.services.postgres.id }}
         run: |
           set -euo pipefail
-          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci -1 < supabase/migrations/20261214104500_att_02_attendance_foundation.sql
+          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci -1 < supabase/migrations/20261214110552_att_02_attendance_foundation.sql
       - name: Run attendance foundation regression
         shell: bash
         env:
@@ -358,6 +358,20 @@ jobs:
         run: |
           set -euo pipefail
           docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci < supabase/tests/att-02-attendance-foundation.sql
+      - name: Apply atomic card attendance API
+        shell: bash
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci -1 < supabase/migrations/20261214111500_att_02_card_attendance_api.sql
+      - name: Run atomic attendance API regression
+        shell: bash
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci < supabase/tests/att-02-card-attendance-api.sql
       - name: Verify rollback and least-privilege grants
         shell: bash
         env:
