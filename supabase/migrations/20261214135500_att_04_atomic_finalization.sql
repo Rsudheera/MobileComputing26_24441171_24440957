@@ -40,7 +40,7 @@ begin
  or app_private.finalization_roster_conflict(new.institute_id,new.class_id,new.session_id,sess.session_date) then
  raise exception 'Finalization roster changed' using errcode='23514',detail='FINALIZATION_ROSTER_CHANGED'; end if;
  return new;
-end $;
+end $$;
 
 create or replace function app_private.guard_attendance_insert() returns trigger
 language plpgsql security invoker set search_path='' as $$
