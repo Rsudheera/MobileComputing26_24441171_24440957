@@ -1853,7 +1853,7 @@
       ]
     },
     {
-      "name": "Empty history before payment",
+      "name": "No card exists after payment",
       "request": {
         "auth": {
           "type": "noauth"
@@ -2807,7 +2807,7 @@
       ]
     },
     {
-      "name": "Empty history before payment",
+      "name": "Manual recording did not issue a card",
       "request": {
         "auth": {
           "type": "noauth"
