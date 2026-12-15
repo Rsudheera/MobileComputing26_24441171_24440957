@@ -16,7 +16,7 @@ void main() {
       InstituteDestination.home, InstituteDestination.classes, InstituteDestination.more,
     ]);
     expect(visibleDestinations(member(grants: {'PAYMENT_RECORD'})),
-      contains(InstituteDestination.scan));
+      containsAll([InstituteDestination.payments, InstituteDestination.scan]));
     expect(visibleDestinations(member(grants: {'ENROLMENT_MANAGE'})),
       contains(InstituteDestination.students));
   });
