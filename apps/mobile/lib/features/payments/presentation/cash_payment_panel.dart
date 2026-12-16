@@ -21,7 +21,7 @@ class _CashPaymentPanelState extends State<CashPaymentPanel>{
   CashQuote? _quote;
   CashIntent? _intent;
   CashReceipt? _receipt;
-  bool _loading=true,_busy=false,_notFound=false;
+  bool _loading=true,_busy=false,_notFound=false,_storageReady=false;
   String _message='';
   int _epoch=0;
 
@@ -33,7 +33,7 @@ class _CashPaymentPanelState extends State<CashPaymentPanel>{
     if(old.accountId!=widget.accountId||old.instituteId!=widget.instituteId||
         old.collectorId!=widget.collectorId||old.store!=widget.store){
       _epoch++;
-      _intent=null;_receipt=null;_quote=null;_notFound=false;_message='';
+      _intent=null;_receipt=null;_quote=null;_notFound=false;_storageReady=false;_message='';
       _restore();
     }else if(old.studentId!=widget.studentId||
       old.obligationIds.join('|')!=widget.obligationIds.join('|')){
@@ -53,6 +53,7 @@ class _CashPaymentPanelState extends State<CashPaymentPanel>{
       if(!mounted||epoch!=_epoch){return;}
       setState((){
         _intent=pending;
+        _storageReady=true;
         // A SUBMITTED or RECOVERING intent after restart is always uncertain.
         _message=pending==null?'':pending.status==CashIntentStatus.confirmed
           ? 'Previously confirmed receipt: ${pending.receiptNumber??'Unknown'}.'
@@ -63,13 +64,14 @@ class _CashPaymentPanelState extends State<CashPaymentPanel>{
       if(mounted&&epoch==_epoch){
         setState((){
           _loading=false;
+          _storageReady=false;
           _message='Protected payment storage could not be read. Cash collection is blocked.';
         });
       }
     }
   }
   Future<void> _quoteSelection()async{
-    if(_busy||_loading||_intent!=null||widget.studentId==null||widget.obligationIds.isEmpty){
+    if(_busy||_loading||!_storageReady||_intent!=null||widget.studentId==null||widget.obligationIds.isEmpty){
       return;
     }
     final epoch=++_epoch;
@@ -87,7 +89,7 @@ class _CashPaymentPanelState extends State<CashPaymentPanel>{
   }
   Future<void> _recordNew()async{
     final quote=_quote;
-    if(_busy||_loading||_intent!=null||quote==null||widget.studentId==null){return;}
+    if(_busy||_loading||!_storageReady||_intent!=null||quote==null||widget.studentId==null){return;}
     final selected=sortedCashIds(widget.obligationIds);
     if(quote.studentId!=widget.studentId||
         selected.join('|')!=sortedCashIds(quote.items.map((e)=>e.id)).join('|')){
@@ -252,7 +254,7 @@ class _CashPaymentPanelState extends State<CashPaymentPanel>{
         Text(widget.obligationIds.isEmpty
           ? 'Select a positive unpaid fee obligation from the list.'
           : '${widget.obligationIds.length} selected unpaid obligation(s)'),
-        OutlinedButton(onPressed:_busy||widget.obligationIds.isEmpty?null:_quoteSelection,
+        OutlinedButton(onPressed:_busy||!_storageReady||widget.obligationIds.isEmpty?null:_quoteSelection,
           child:const Text('Preview selected cash payment')),
         if(_quote case final quote?)...[
           Text('Non-binding quote: LKR ${centsString(quote.totalCents)}',
