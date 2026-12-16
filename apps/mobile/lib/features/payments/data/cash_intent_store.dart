@@ -12,7 +12,7 @@ class SecureCashIntentStore implements CashIntentStore {
     storage=storage??const FlutterSecureStorage();
   final FlutterSecureStorage storage;
   String _key(String user,String institute,String membership)=>
-    'cash_intent_v1_${user}_${institute}_${membership}';
+    'cash_intent_v1_${user}_${institute}_$membership';
   @override
   Future<CashIntent?> read(String user,String institute,String membership)async{
     final json=await storage.read(key:_key(user,institute,membership));
