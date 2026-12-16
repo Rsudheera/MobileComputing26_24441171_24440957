@@ -195,9 +195,9 @@ class _FeeObligationScreenState extends State<FeeObligationScreen>{
           const SizedBox(height:12),
           if(widget.cashSource!=null&&widget.intentStore!=null&&
               widget.accountId!=null&&widget.collectorId!=null)
-            CashPaymentPanel(source:widget.cashSource,store:widget.intentStore,
-              accountId:widget.accountId,instituteId:widget.instituteId,
-              collectorId:widget.collectorId,studentId:_selectedPaymentStudent,
+            CashPaymentPanel(source:widget.cashSource!,store:widget.intentStore!,
+              accountId:widget.accountId!,instituteId:widget.instituteId,
+              collectorId:widget.collectorId!,studentId:_selectedPaymentStudent,
               obligationIds:_selectedPaymentIds.toList()..sort(),
               onCommitted:_refresh),
           if(_items.isEmpty)const Text('No issued obligations match these filters.'),
