@@ -780,7 +780,7 @@ jobs:
           PG_CONTAINER: ${{ job.services.postgres.id }}
         run: |
           set -euo pipefail
-          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci -1 < supabase/migrations/20261216170000_rep_phase1_reporting.sql
+          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci -1 < supabase/migrations/20261216171419_rep_phase1_reporting.sql
       - name: Run report reconciliation on corrected register and actual cash fixture
         shell: bash
         env:
