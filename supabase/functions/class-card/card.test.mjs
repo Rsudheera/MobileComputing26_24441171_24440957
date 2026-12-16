@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {createHash} from "node:crypto";
 import {qrMatrix} from "./qr.mjs";
 import {renderHtml,renderPdf,UnsupportedPdfText} from "./render.mjs";
 import {createHandler} from "./handler.mjs";
@@ -10,3 +11,13 @@ test("required fields and escaping, PDF structure and no literal token",()=>{con
 const req=(body={institute_id:id,card_id:id,qr_token:token},auth="Bearer a.b.c")=>new Request("https://example.invalid",{method:"POST",headers:{"content-type":"application/json",authorization:auth},body:JSON.stringify(body)});
 test("caller JWT, scoped token, PDF and HTML no-store",async()=>{const h=createHandler({baseUrl:"https://example.invalid",apiKey:"anon",fetchImpl:async(url,opt)=>{assert.ok(url.endsWith("/rpc/get_class_card_document"));assert.equal(opt.headers.authorization,"Bearer a.b.c");assert.equal(opt.headers.apikey,"anon");assert.deepEqual(JSON.parse(opt.body),{target_institute_id:id,target_card_id:id,raw_token:token});return Response.json(data);}});const r=await h(req());assert.equal(r.status,200);assert.match(r.headers.get("cache-control"),/no-store/);assert.match(r.headers.get("content-type"),/application\/pdf/);assert.equal((await h(req({institute_id:id,card_id:id,qr_token:token,format:"html"}))).status,200);});
 test("invalid inputs do not call RPC; upstream error redacted",async()=>{let calls=0;const h=createHandler({baseUrl:"https://example.invalid",apiKey:"anon",fetchImpl:async()=>{calls++;return Response.json({code:"42501",message:token},{status:403});}});assert.equal((await h(req(undefined,"bad"))).status,401);assert.equal((await h(req({institute_id:id,card_id:id,qr_token:"bad"}))).status,400);assert.equal(calls,0);const r=await h(req());assert.equal(r.status,403);assert.ok(!(await r.text()).includes(token));});
+
+test("independent QR reference matrix (Python qrcode, version 4-L byte mask 0)",()=>{
+ assert.equal(createHash("sha256").update(qrMatrix(token).flat().map(x=>x?"1":"0").join("")).digest("hex"),"7fab6ba9596c769f241f0def4e7cd395361737698559c0b187d8fc7d583e7e31");
+});
+test("retrieve existing document without client token",async()=>{
+ const h=createHandler({baseUrl:"https://example.invalid",apiKey:"anon",fetchImpl:async(url,opt)=>{
+ assert.ok(url.endsWith("/rpc/get_recoverable_class_card_document"));assert.deepEqual(JSON.parse(opt.body),{target_institute_id:id,target_card_id:id});return Response.json({...data,qr_token:token});
+ }});
+ const r=await h(req({institute_id:id,card_id:id}));assert.equal(r.status,200);assert.match(r.headers.get("cache-control"),/no-store/);
+});

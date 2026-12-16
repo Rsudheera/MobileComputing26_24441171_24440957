@@ -799,3 +799,12 @@ jobs:
           set -euo pipefail
           docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci -1 < supabase/migrations/20261216180000_card_04_document.sql
           docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci < supabase/tests/card-04-document.sql
+      - name: Apply automatic card issuance and email outbox; verify integrated recovery
+        shell: bash
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci -1 < supabase/migrations/20261216181000_card_04_issuance_recovery_email.sql
+          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci < supabase/tests/card-04-issuance-recovery-email.sql
+          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci -c "do \$\$ begin if exists(select 1 from app_private.class_card_recovery_keys) or exists(select 1 from app_private.class_card_artifact_sources) or exists(select 1 from app_private.class_card_email_jobs) or exists(select 1 from public.payment_transactions) then raise exception 'CARD fixtures persisted'; end if; end \$\$;"
