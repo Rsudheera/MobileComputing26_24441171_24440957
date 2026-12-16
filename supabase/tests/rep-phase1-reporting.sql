@@ -1,0 +1,48 @@
+-- Append to reviewed ATT-04 correction fixture after RESET ROLE, before rollback.
+do $$
+declare i uuid:=current_setting('attclose.ia')::uuid; ib uuid:=current_setting('attclose.ib')::uuid; c uuid:=current_setting('attclose.class')::uuid;
+ sid uuid:=current_setting('attclose.past_session')::uuid; d date; today date:=(clock_timestamp() at time zone 'Asia/Colombo')::date; p jsonb; q jsonb; v jsonb; member uuid:=current_setting('attclose.ms')::uuid; owner uuid:=current_setting('attclose.ma')::uuid; audits bigint;
+begin
+ if current_database()<>'cls02_ci' then raise exception 'CI only'; end if;
+ select session_date into d from public.sessions where id=sid;
+ select count(*) into audits from public.audit_events;
+ perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
+ perform set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-000000000001","role":"authenticated","session_id":"00000000-0000-0000-0000-000000000002","is_anonymous":false}',true);
+ p:=public.preview_institute_report(i,'COLLECTIONS','CUSTOM',(today-90)::text,(today+1)::text,page_size=>1);
+ if p->'summary'->>'collected_lkr' is distinct from '6000.00' or p->'summary'->>'transaction_count' is distinct from '3' or p->>'row_count' is distinct from '3' or p->'has_more' is distinct from 'true'::jsonb then raise exception 'Collection reconciliation failed: %',p->'summary'; end if;
+ q:=public.preview_institute_report(i,'COLLECTIONS','CUSTOM',(today-90)::text,(today+1)::text,page_offset=>1,page_size=>2);
+ if q->'summary' is distinct from p->'summary' or q->'has_more' is distinct from 'false'::jsonb or jsonb_array_length(q->'items')<>2 then raise exception 'Page reconciliation failed'; end if;
+ v:=public.get_institute_report_export(i,'COLLECTIONS','CUSTOM',(today-90)::text,(today+1)::text);
+ if v->'summary' is distinct from p->'summary' or jsonb_array_length(v->'items')<>3 or v->'items'->0?'idempotency_key' then raise exception 'Export reconciliation/privacy failed'; end if;
+ p:=public.preview_institute_report(i,'BALANCES','CUSTOM',(today-90)::text,(today+90)::text);
+ if (p->'summary'->>'generated_lkr')::numeric<>(p->'summary'->>'paid_lkr')::numeric+(p->'summary'->>'outstanding_lkr')::numeric or (p->'summary'->>'paid_lkr')::numeric<>6000 then raise exception 'Balance reconciliation failed'; end if;
+ p:=public.preview_institute_report(i,'ATTENDANCE','CUSTOM',d::text,(d+1)::text,target_class_id=>c,target_session_id=>sid);
+ if p->'summary'->>'denominator' is distinct from '3' or p->'summary'->>'present_count' is distinct from '2' or p->'summary'->>'absent_count' is distinct from '1' or p->'summary'->>'attendance_rate_percent' is distinct from '66.67' then raise exception 'Effective attendance reconciliation failed: %',p->'summary'; end if;
+ q:=public.preview_institute_report(i,'ATTENDANCE','CUSTOM',today::text,(today+1)::text,target_session_id=>current_setting('attclose.today_session')::uuid);
+ if q->'summary'->>'denominator' is distinct from '0' or q->'summary'->'attendance_rate_percent' is distinct from 'null'::jsonb or q->'summary'->>'incomplete_sessions' is distinct from '1' then raise exception 'Incomplete register entered denominator'; end if;
+ q:=public.preview_institute_report(i,'ATTENDANCE','CUSTOM',(today-90)::text,(today+90)::text,target_session_id=>current_setting('attclose.cancelled')::uuid);
+ if q->>'row_count' is distinct from '0' then raise exception 'Cancelled session counted'; end if;
+ q:=public.preview_institute_report(i,'COLLECTIONS','WEEK');
+ if (q->>'to_date_exclusive')::date-(q->>'from_date')::date<>7 or extract(isodow from (q->>'from_date')::date)<>1 then raise exception 'Week range mismatch'; end if;
+ q:=public.preview_institute_report(i,'BALANCES','MONTH');
+ if extract(day from (q->>'from_date')::date)<>1 or (q->>'to_date_exclusive')::date<>((q->>'from_date')::date+interval '1 month')::date then raise exception 'Month range mismatch'; end if;
+ begin perform public.preview_institute_report(ib,'COLLECTIONS'); raise exception 'Foreign report allowed'; exception when insufficient_privilege then null; end;
+ begin perform public.preview_institute_report(i,'ATTENDANCE',target_class_id=>current_setting('attclose.foreign_class')::uuid); raise exception 'Foreign filter allowed'; exception when invalid_parameter_value then null; end;
+ begin perform public.preview_institute_report(i,'BALANCES',method_filter=>'CASH'); raise exception 'Invalid balance filter allowed'; exception when invalid_parameter_value then null; end;
+ perform set_config('request.jwt.claim.sub',current_setting('attclose.staff'),true);
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('attclose.staff'),'role','authenticated','session_id',current_setting('attclose.ss'),'is_anonymous',false)::text,true);
+ begin perform public.preview_institute_report(i,'COLLECTIONS'); raise exception 'Payment-only staff report allowed'; exception when insufficient_privilege then null; end;
+ q:=public.get_institute_dashboard(i);
+ if q->'finance'='null'::jsonb or q->'attendance' is distinct from 'null'::jsonb or q->'notifications' is distinct from 'null'::jsonb then raise exception 'Dashboard permission leak'; end if;
+ insert into public.membership_permissions(institute_id,membership_id,permission_code,granted_by_membership_id) values(i,member,'REPORT_VIEW',owner);
+ perform public.preview_institute_report(i,'COLLECTIONS');
+ begin perform public.get_institute_report_export(i,'COLLECTIONS'); raise exception 'View-only export allowed'; exception when insufficient_privilege then null; end;
+ insert into public.membership_permissions(institute_id,membership_id,permission_code,granted_by_membership_id) values(i,member,'REPORT_EXPORT',owner);
+ perform public.get_institute_report_export(i,'COLLECTIONS');
+ delete from public.membership_permissions where institute_id=i and membership_id=member and permission_code='REPORT_VIEW';
+ begin perform public.get_institute_report_export(i,'COLLECTIONS'); raise exception 'Revoked view export allowed'; exception when insufficient_privilege then null; end;
+ if (select count(*) from public.audit_events)<>audits or (select count(*) from public.payment_transactions)<>3 or (select count(*) from app_private.attendance_corrections)<>3 then raise exception 'Report mutated source'; end if;
+ if has_function_privilege('anon','public.get_institute_dashboard(uuid)','EXECUTE') or has_function_privilege('anon','public.preview_institute_report(uuid,text,text,text,text,uuid,uuid,uuid,uuid,date,text,integer,integer)','EXECUTE') or has_function_privilege('anon','public.get_institute_report_export(uuid,text,text,text,text,uuid,uuid,uuid,uuid,date,text)','EXECUTE') or has_function_privilege('authenticated','app_private.report_projection(uuid,text,text,text,text,uuid,uuid,uuid,uuid,date,text,integer,integer,boolean)','EXECUTE') then raise exception 'Report privilege mismatch'; end if;
+end $$;
+select 'PASS: REP collection, coverage, corrected attendance, ranges, export and permission reconciliation' as result;
+rollback;

@@ -774,3 +774,20 @@ jobs:
           docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci < supabase/tests/cls-02-class-operations.sql
           docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci < supabase/tests/cls-02-recurring-session-generation.sql
           docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci -c "do \$\$ begin if exists(select 1 from app_private.notification_events) or exists(select 1 from app_private.notification_deliveries) or exists(select 1 from app_private.notification_queue_events) or exists(select 1 from app_private.notification_dispatch_attempts) then raise exception 'SCH notification fixtures persisted'; end if; end \$\$;"
+      - name: Apply Phase 1 reporting projection
+        shell: bash
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci -1 < supabase/migrations/20261216170000_rep_phase1_reporting.sql
+      - name: Run report reconciliation on corrected register and actual cash fixture
+        shell: bash
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          fixture=supabase/tests/att-04-attendance-corrections.sql
+          test "$(tail -n 1 "$fixture")" = "rollback;"
+          { head -n -1 "$fixture"; cat supabase/tests/rep-phase1-reporting.sql; } | docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci
+          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci -c "do \$\$ begin if exists(select 1 from public.payment_transactions) or exists(select 1 from app_private.attendance_records) or exists(select 1 from app_private.notification_events) then raise exception 'REP fixture persisted'; end if; end \$\$;"

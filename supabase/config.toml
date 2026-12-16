@@ -36,3 +36,6 @@ enabled = true
 
 [functions.payment-receipt]
 verify_jwt = true
+
+[functions.institute-report]
+verify_jwt = true
