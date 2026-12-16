@@ -1,0 +1,1885 @@
+{
+  "info": {
+    "name": "SCH-MSG-04 — Session change notification history acceptance (runtime auth)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Read-only synthetic development acceptance; 30 history requests plus preview authorization negatives. Positive automatic capture is covered by separate rollback-only SQL. No session or SMS writes."
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+          "const req=[\"baseUrl\",\"publishableKey\",\"ownerAEmail\",\"ownerAPassword\",\"ownerBEmail\",\"ownerBPassword\",\"staffEmail\",\"staffPassword\",\"ownerAInstituteId\",\"ownerBInstituteId\"];",
+          "const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+          "if(req.some(k=>!pm.environment.get(k))||pm.environment.get(\"baseUrl\")!==\"https://gbyvposqacszorbagsuy.supabase.co\"||!uuid.test(pm.environment.get(\"ownerAInstituteId\"))||!uuid.test(pm.environment.get(\"ownerBInstituteId\"))||pm.environment.get(\"ownerAInstituteId\")===pm.environment.get(\"ownerBInstituteId\")||pm.environment.get(\"schNotificationDeploymentConfirmed\")!==\"YES\"){pm.execution.skipRequest();stop(\"Development synthetic environment and approved migration required\");}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Login ownerA",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/v1/token?grant_type=password",
+        "body": {
+          "mode": "raw",
+          "raw": "{{msgLogin}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set(\"msgReady\",\"NO\");",
+              "[\"A\",\"B\",\"S\"].forEach(k=>{pm.variables.unset(\"msgToken\"+k);pm.variables.unset(\"msgUser\"+k);});",
+              "[\"msgFirstId\",\"msgFirstRow\",\"msgStaffPermission\"].forEach(k=>pm.variables.unset(k));",
+              "const now=new Date(Date.now()+19800000);const y=now.getUTCFullYear(),m=now.getUTCMonth(),d=now.getUTCDate();",
+              "const fmt=(y,m,d)=>new Date(Date.UTC(y,m,d)).toISOString().slice(0,10);",
+              "pm.variables.set(\"msgFrom\",fmt(y,m,d-30));pm.variables.set(\"msgTo\",fmt(y,m,d+1));",
+              "pm.variables.set(\"msgUnknown\",pm.variables.replaceIn(\"{{$guid}}\"));",
+              "pm.variables.set(\"msgLogin\",JSON.stringify({email:pm.environment.get(\"ownerAEmail\"),password:pm.environment.get(\"ownerAPassword\")}));",
+              "pm.request.headers.remove(\"Authorization\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v)stop(label);}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);",
+              "ok(pm.response.code===200&&typeof b.access_token===\"string\"&&!!b.user?.id,\"ownerA authenticated\");put(\"msgTokenA\",b.access_token);put(\"msgUserA\",b.user.id);pm.variables.unset(\"msgLogin\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Login ownerB",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/v1/token?grant_type=password",
+        "body": {
+          "mode": "raw",
+          "raw": "{{msgLogin}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set(\"msgLogin\",JSON.stringify({email:pm.environment.get(\"ownerBEmail\"),password:pm.environment.get(\"ownerBPassword\")}));",
+              "pm.request.headers.remove(\"Authorization\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v)stop(label);}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);",
+              "ok(pm.response.code===200&&typeof b.access_token===\"string\"&&!!b.user?.id,\"ownerB authenticated\");put(\"msgTokenB\",b.access_token);put(\"msgUserB\",b.user.id);pm.variables.unset(\"msgLogin\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Login staff",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/v1/token?grant_type=password",
+        "body": {
+          "mode": "raw",
+          "raw": "{{msgLogin}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set(\"msgLogin\",JSON.stringify({email:pm.environment.get(\"staffEmail\"),password:pm.environment.get(\"staffPassword\")}));",
+              "pm.request.headers.remove(\"Authorization\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v)stop(label);}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);",
+              "ok(pm.response.code===200&&typeof b.access_token===\"string\"&&!!b.user?.id,\"staff authenticated\");put(\"msgTokenS\",b.access_token);put(\"msgUserS\",b.user.id);pm.variables.unset(\"msgLogin\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify synthetic institute A",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/institutes?id=eq.{{ownerAInstituteId}}&select=id,name,timezone,status"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.request.headers.remove(\"Authorization\");",
+              "const attRunToken=pm.variables.get(\"msgTokenA\");if(typeof attRunToken!==\"string\"||!attRunToken){pm.execution.skipRequest();stop(\"Run full collection for authentication\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",attRunToken].join(\" \")});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v)stop(label);}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);",
+              "ok(pm.response.code===200&&Array.isArray(b)&&b.length===1&&b[0].id===pm.environment.get(\"ownerAInstituteId\")&&b[0].name.startsWith(\"Synthetic integration ownerA \")&&b[0].timezone===\"Asia/Colombo\"&&b[0].status===\"ACTIVE\",\"Synthetic institute A verified\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify synthetic institute B",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/institutes?id=eq.{{ownerBInstituteId}}&select=id,name,timezone,status"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.request.headers.remove(\"Authorization\");",
+              "const attRunToken=pm.variables.get(\"msgTokenB\");if(typeof attRunToken!==\"string\"||!attRunToken){pm.execution.skipRequest();stop(\"Run full collection for authentication\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",attRunToken].join(\" \")});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v)stop(label);}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);",
+              "ok(pm.response.code===200&&Array.isArray(b)&&b.length===1&&b[0].id===pm.environment.get(\"ownerBInstituteId\")&&b[0].name.startsWith(\"Synthetic integration ownerB \")&&b[0].timezone===\"Asia/Colombo\"&&b[0].status===\"ACTIVE\",\"Synthetic institute B verified\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify membership A",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/institute_memberships?institute_id=eq.{{ownerAInstituteId}}&user_id=eq.{{msgUserA}}&select=id,role,status"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.request.headers.remove(\"Authorization\");",
+              "const attRunToken=pm.variables.get(\"msgTokenA\");if(typeof attRunToken!==\"string\"||!attRunToken){pm.execution.skipRequest();stop(\"Run full collection for authentication\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",attRunToken].join(\" \")});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v)stop(label);}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);",
+              "ok(pm.response.code===200&&Array.isArray(b)&&b.length===1&&b[0].role===\"OWNER_ADMIN\"&&b[0].status===\"ACTIVE\",\"Active OWNER_ADMIN membership\");",
+              "put(\"msgOwnerMembership\",b[0].id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify membership B",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/institute_memberships?institute_id=eq.{{ownerBInstituteId}}&user_id=eq.{{msgUserB}}&select=id,role,status"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.request.headers.remove(\"Authorization\");",
+              "const attRunToken=pm.variables.get(\"msgTokenB\");if(typeof attRunToken!==\"string\"||!attRunToken){pm.execution.skipRequest();stop(\"Run full collection for authentication\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",attRunToken].join(\" \")});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v)stop(label);}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);",
+              "ok(pm.response.code===200&&Array.isArray(b)&&b.length===1&&b[0].role===\"OWNER_ADMIN\"&&b[0].status===\"ACTIVE\",\"Active OWNER_ADMIN membership\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify membership S",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/institute_memberships?institute_id=eq.{{ownerAInstituteId}}&user_id=eq.{{msgUserS}}&select=id,role,status"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.request.headers.remove(\"Authorization\");",
+              "const attRunToken=pm.variables.get(\"msgTokenS\");if(typeof attRunToken!==\"string\"||!attRunToken){pm.execution.skipRequest();stop(\"Run full collection for authentication\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",attRunToken].join(\" \")});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v)stop(label);}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);",
+              "ok(pm.response.code===200&&Array.isArray(b)&&b.length===1&&b[0].role===\"ADMIN_STAFF\"&&b[0].status===\"ACTIVE\",\"Active ADMIN_STAFF membership\");ok(new Set([get(\"msgUserA\"),get(\"msgUserB\"),get(\"msgUserS\")]).size===3,\"Distinct accounts\");put(\"msgStaffMembership\",b[0].id);put(\"msgReady\",\"YES\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Determine staff notification permission",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/membership_permissions?institute_id=eq.{{ownerAInstituteId}}&membership_id=eq.{{msgStaffMembership}}&permission_code=eq.NOTIFICATION_MANAGE&select=permission_code"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"msgReady\")!==\"YES\"){pm.execution.skipRequest();stop(\"Run ordered preflight\");}",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const attRunToken=pm.variables.get(\"msgTokenA\");if(typeof attRunToken!==\"string\"||!attRunToken){pm.execution.skipRequest();stop(\"Run full collection for authentication\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",attRunToken].join(\" \")});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v)stop(label);}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);",
+              "ok(pm.response.code===200&&Array.isArray(b)&&b.length<=1,\"Staff permission inspected without mutation\");put(\"msgStaffPermission\",b.length===1?\"YES\":\"NO\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Owner A notification history",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/list_notification_history",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"from_date\": \"{{msgFrom}}\",\n  \"to_date_exclusive\": \"{{msgTo}}\",\n  \"page_size\": 10\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "if(pm.variables.get(\"msgReady\")!==\"YES\"){pm.execution.skipRequest();stop(\"Full ordered preflight required\");}",
+              "",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const attRunToken=pm.variables.get(\"msgTokenA\");if(typeof attRunToken!==\"string\"||!attRunToken){pm.execution.skipRequest();stop(\"Run full collection for authentication\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",attRunToken].join(\" \")});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v)stop(label);}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);",
+              "const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+              "const allowed=[\"QUEUED\",\"SENT\",\"DELIVERED\",\"FAILED\",\"SUPPRESSED\"];",
+              "function safe(x){return ![\"destination\",\"message_body\",\"recipient_snapshot\",\"recipient_id\",\"guardian_id\",\"permission_recorded_by_membership_id\",\"contact_verified_by_membership_id\"].some(k=>Object.prototype.hasOwnProperty.call(x,k))&&(x.destination_masked===null||/^[*]{3}[0-9]{4}$/.test(x.destination_masked));}",
+              "function list(institute,limit,status){const s=b.summary;ok(pm.response.code===200&&b.institute_id===institute&&b.date_basis===\"CAPTURED_AT\"&&b.timezone===\"Asia/Colombo\"&&s&&Array.isArray(b.items)&&b.items.length<=limit&&[\"delivery_count\",\"queued_count\",\"sent_count\",\"delivered_count\",\"failed_count\",\"suppressed_count\"].every(k=>Number.isInteger(s[k])&&s[k]>=0)&&s.delivery_count===s.queued_count+s.sent_count+s.delivered_count+s.failed_count+s.suppressed_count&&b.items.every(x=>safe(x)&&uuid.test(x.delivery_id)&&uuid.test(x.event_id)&&allowed.includes(x.delivery_status)&&Number.isInteger(x.attempt_count)&&x.attempt_count>=0&&(!status||x.delivery_status===status))&&typeof b.has_more===\"boolean\"&&(b.has_more?b.next_cursor&&uuid.test(b.next_cursor.after_delivery_id)&&Number.isFinite(Date.parse(b.next_cursor.after_captured_at)):b.next_cursor===null),\"Scoped history, status totals and masked contact\");}",
+              "list(pm.environment.get(\"ownerAInstituteId\"),10);if(b.items.length){put(\"msgFirstId\",b.items[0].delivery_id);put(\"msgFirstRow\",JSON.stringify(b.items[0]));}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Owner B own history",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/list_notification_history",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerBInstituteId}}\",\n  \"from_date\": \"{{msgFrom}}\",\n  \"to_date_exclusive\": \"{{msgTo}}\",\n  \"page_size\": 10\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "if(pm.variables.get(\"msgReady\")!==\"YES\"){pm.execution.skipRequest();stop(\"Full ordered preflight required\");}",
+              "",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const attRunToken=pm.variables.get(\"msgTokenB\");if(typeof attRunToken!==\"string\"||!attRunToken){pm.execution.skipRequest();stop(\"Run full collection for authentication\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",attRunToken].join(\" \")});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v)stop(label);}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);",
+              "const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+              "const allowed=[\"QUEUED\",\"SENT\",\"DELIVERED\",\"FAILED\",\"SUPPRESSED\"];",
+              "function safe(x){return ![\"destination\",\"message_body\",\"recipient_snapshot\",\"recipient_id\",\"guardian_id\",\"permission_recorded_by_membership_id\",\"contact_verified_by_membership_id\"].some(k=>Object.prototype.hasOwnProperty.call(x,k))&&(x.destination_masked===null||/^[*]{3}[0-9]{4}$/.test(x.destination_masked));}",
+              "function list(institute,limit,status){const s=b.summary;ok(pm.response.code===200&&b.institute_id===institute&&b.date_basis===\"CAPTURED_AT\"&&b.timezone===\"Asia/Colombo\"&&s&&Array.isArray(b.items)&&b.items.length<=limit&&[\"delivery_count\",\"queued_count\",\"sent_count\",\"delivered_count\",\"failed_count\",\"suppressed_count\"].every(k=>Number.isInteger(s[k])&&s[k]>=0)&&s.delivery_count===s.queued_count+s.sent_count+s.delivered_count+s.failed_count+s.suppressed_count&&b.items.every(x=>safe(x)&&uuid.test(x.delivery_id)&&uuid.test(x.event_id)&&allowed.includes(x.delivery_status)&&Number.isInteger(x.attempt_count)&&x.attempt_count>=0&&(!status||x.delivery_status===status))&&typeof b.has_more===\"boolean\"&&(b.has_more?b.next_cursor&&uuid.test(b.next_cursor.after_delivery_id)&&Number.isFinite(Date.parse(b.next_cursor.after_captured_at)):b.next_cursor===null),\"Scoped history, status totals and masked contact\");}",
+              "list(pm.environment.get(\"ownerBInstituteId\"),10);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Owner A SESSION_CANCELLED history",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/list_notification_history",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"from_date\": \"{{msgFrom}}\",\n  \"to_date_exclusive\": \"{{msgTo}}\",\n  \"page_size\": 10,\n  \"target_event_type\": \"SESSION_CANCELLED\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "if(pm.variables.get(\"msgReady\")!==\"YES\"){pm.execution.skipRequest();stop(\"Full ordered preflight required\");}",
+              "",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const attRunToken=pm.variables.get(\"msgTokenA\");if(typeof attRunToken!==\"string\"||!attRunToken){pm.execution.skipRequest();stop(\"Run full collection for authentication\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",attRunToken].join(\" \")});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v)stop(label);}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);",
+              "const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+              "const allowed=[\"QUEUED\",\"SENT\",\"DELIVERED\",\"FAILED\",\"SUPPRESSED\"];",
+              "function safe(x){return ![\"destination\",\"message_body\",\"recipient_snapshot\",\"recipient_id\",\"guardian_id\",\"permission_recorded_by_membership_id\",\"contact_verified_by_membership_id\"].some(k=>Object.prototype.hasOwnProperty.call(x,k))&&(x.destination_masked===null||/^[*]{3}[0-9]{4}$/.test(x.destination_masked));}",
+              "function list(institute,limit,status){const s=b.summary;ok(pm.response.code===200&&b.institute_id===institute&&b.date_basis===\"CAPTURED_AT\"&&b.timezone===\"Asia/Colombo\"&&s&&Array.isArray(b.items)&&b.items.length<=limit&&[\"delivery_count\",\"queued_count\",\"sent_count\",\"delivered_count\",\"failed_count\",\"suppressed_count\"].every(k=>Number.isInteger(s[k])&&s[k]>=0)&&s.delivery_count===s.queued_count+s.sent_count+s.delivered_count+s.failed_count+s.suppressed_count&&b.items.every(x=>safe(x)&&uuid.test(x.delivery_id)&&uuid.test(x.event_id)&&allowed.includes(x.delivery_status)&&Number.isInteger(x.attempt_count)&&x.attempt_count>=0&&(!status||x.delivery_status===status))&&typeof b.has_more===\"boolean\"&&(b.has_more?b.next_cursor&&uuid.test(b.next_cursor.after_delivery_id)&&Number.isFinite(Date.parse(b.next_cursor.after_captured_at)):b.next_cursor===null),\"Scoped history, status totals and masked contact\");}",
+              "list(pm.environment.get(\"ownerAInstituteId\"),10);ok(b.items.every(x=>x.event_type===\"SESSION_CANCELLED\"&&uuid.test(x.source_id)&&(!x.notification_enabled?x.delivery_status===\"SUPPRESSED\":true)),\"Session-change history with source IDs and preference evidence\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Owner A SESSION_RESCHEDULED history",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/list_notification_history",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"from_date\": \"{{msgFrom}}\",\n  \"to_date_exclusive\": \"{{msgTo}}\",\n  \"page_size\": 10,\n  \"target_event_type\": \"SESSION_RESCHEDULED\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "if(pm.variables.get(\"msgReady\")!==\"YES\"){pm.execution.skipRequest();stop(\"Full ordered preflight required\");}",
+              "",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const attRunToken=pm.variables.get(\"msgTokenA\");if(typeof attRunToken!==\"string\"||!attRunToken){pm.execution.skipRequest();stop(\"Run full collection for authentication\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",attRunToken].join(\" \")});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v)stop(label);}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);",
+              "const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+              "const allowed=[\"QUEUED\",\"SENT\",\"DELIVERED\",\"FAILED\",\"SUPPRESSED\"];",
+              "function safe(x){return ![\"destination\",\"message_body\",\"recipient_snapshot\",\"recipient_id\",\"guardian_id\",\"permission_recorded_by_membership_id\",\"contact_verified_by_membership_id\"].some(k=>Object.prototype.hasOwnProperty.call(x,k))&&(x.destination_masked===null||/^[*]{3}[0-9]{4}$/.test(x.destination_masked));}",
+              "function list(institute,limit,status){const s=b.summary;ok(pm.response.code===200&&b.institute_id===institute&&b.date_basis===\"CAPTURED_AT\"&&b.timezone===\"Asia/Colombo\"&&s&&Array.isArray(b.items)&&b.items.length<=limit&&[\"delivery_count\",\"queued_count\",\"sent_count\",\"delivered_count\",\"failed_count\",\"suppressed_count\"].every(k=>Number.isInteger(s[k])&&s[k]>=0)&&s.delivery_count===s.queued_count+s.sent_count+s.delivered_count+s.failed_count+s.suppressed_count&&b.items.every(x=>safe(x)&&uuid.test(x.delivery_id)&&uuid.test(x.event_id)&&allowed.includes(x.delivery_status)&&Number.isInteger(x.attempt_count)&&x.attempt_count>=0&&(!status||x.delivery_status===status))&&typeof b.has_more===\"boolean\"&&(b.has_more?b.next_cursor&&uuid.test(b.next_cursor.after_delivery_id)&&Number.isFinite(Date.parse(b.next_cursor.after_captured_at)):b.next_cursor===null),\"Scoped history, status totals and masked contact\");}",
+              "list(pm.environment.get(\"ownerAInstituteId\"),10);ok(b.items.every(x=>x.event_type===\"SESSION_RESCHEDULED\"&&uuid.test(x.source_id)&&(!x.notification_enabled?x.delivery_status===\"SUPPRESSED\":true)),\"Session-change history with source IDs and preference evidence\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Foreign owner denied A history",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/list_notification_history",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"from_date\": \"{{msgFrom}}\",\n  \"to_date_exclusive\": \"{{msgTo}}\",\n  \"page_size\": 10\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "if(pm.variables.get(\"msgReady\")!==\"YES\"){pm.execution.skipRequest();stop(\"Full ordered preflight required\");}",
+              "",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const attRunToken=pm.variables.get(\"msgTokenB\");if(typeof attRunToken!==\"string\"||!attRunToken){pm.execution.skipRequest();stop(\"Run full collection for authentication\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",attRunToken].join(\" \")});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v)stop(label);}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);",
+              "const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+              "const allowed=[\"QUEUED\",\"SENT\",\"DELIVERED\",\"FAILED\",\"SUPPRESSED\"];",
+              "function safe(x){return ![\"destination\",\"message_body\",\"recipient_snapshot\",\"recipient_id\",\"guardian_id\",\"permission_recorded_by_membership_id\",\"contact_verified_by_membership_id\"].some(k=>Object.prototype.hasOwnProperty.call(x,k))&&(x.destination_masked===null||/^[*]{3}[0-9]{4}$/.test(x.destination_masked));}",
+              "function list(institute,limit,status){const s=b.summary;ok(pm.response.code===200&&b.institute_id===institute&&b.date_basis===\"CAPTURED_AT\"&&b.timezone===\"Asia/Colombo\"&&s&&Array.isArray(b.items)&&b.items.length<=limit&&[\"delivery_count\",\"queued_count\",\"sent_count\",\"delivered_count\",\"failed_count\",\"suppressed_count\"].every(k=>Number.isInteger(s[k])&&s[k]>=0)&&s.delivery_count===s.queued_count+s.sent_count+s.delivered_count+s.failed_count+s.suppressed_count&&b.items.every(x=>safe(x)&&uuid.test(x.delivery_id)&&uuid.test(x.event_id)&&allowed.includes(x.delivery_status)&&Number.isInteger(x.attempt_count)&&x.attempt_count>=0&&(!status||x.delivery_status===status))&&typeof b.has_more===\"boolean\"&&(b.has_more?b.next_cursor&&uuid.test(b.next_cursor.after_delivery_id)&&Number.isFinite(Date.parse(b.next_cursor.after_captured_at)):b.next_cursor===null),\"Scoped history, status totals and masked contact\");}",
+              "ok([401,403].includes(pm.response.code)&&b?.code===\"42501\",\"Permission denied\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Staff history follows assigned permission",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/list_notification_history",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"from_date\": \"{{msgFrom}}\",\n  \"to_date_exclusive\": \"{{msgTo}}\",\n  \"page_size\": 10\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "if(pm.variables.get(\"msgReady\")!==\"YES\"){pm.execution.skipRequest();stop(\"Full ordered preflight required\");}",
+              "",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const attRunToken=pm.variables.get(\"msgTokenS\");if(typeof attRunToken!==\"string\"||!attRunToken){pm.execution.skipRequest();stop(\"Run full collection for authentication\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",attRunToken].join(\" \")});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v)stop(label);}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);",
+              "const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+              "const allowed=[\"QUEUED\",\"SENT\",\"DELIVERED\",\"FAILED\",\"SUPPRESSED\"];",
+              "function safe(x){return ![\"destination\",\"message_body\",\"recipient_snapshot\",\"recipient_id\",\"guardian_id\",\"permission_recorded_by_membership_id\",\"contact_verified_by_membership_id\"].some(k=>Object.prototype.hasOwnProperty.call(x,k))&&(x.destination_masked===null||/^[*]{3}[0-9]{4}$/.test(x.destination_masked));}",
+              "function list(institute,limit,status){const s=b.summary;ok(pm.response.code===200&&b.institute_id===institute&&b.date_basis===\"CAPTURED_AT\"&&b.timezone===\"Asia/Colombo\"&&s&&Array.isArray(b.items)&&b.items.length<=limit&&[\"delivery_count\",\"queued_count\",\"sent_count\",\"delivered_count\",\"failed_count\",\"suppressed_count\"].every(k=>Number.isInteger(s[k])&&s[k]>=0)&&s.delivery_count===s.queued_count+s.sent_count+s.delivered_count+s.failed_count+s.suppressed_count&&b.items.every(x=>safe(x)&&uuid.test(x.delivery_id)&&uuid.test(x.event_id)&&allowed.includes(x.delivery_status)&&Number.isInteger(x.attempt_count)&&x.attempt_count>=0&&(!status||x.delivery_status===status))&&typeof b.has_more===\"boolean\"&&(b.has_more?b.next_cursor&&uuid.test(b.next_cursor.after_delivery_id)&&Number.isFinite(Date.parse(b.next_cursor.after_captured_at)):b.next_cursor===null),\"Scoped history, status totals and masked contact\");}",
+              "if(get(\"msgStaffPermission\")===\"YES\"){list(pm.environment.get(\"ownerAInstituteId\"),10);}else{ok([401,403].includes(pm.response.code)&&b?.code===\"42501\",\"Permission denied\");}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Anonymous notification history denied",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/list_notification_history",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"from_date\": \"{{msgFrom}}\",\n  \"to_date_exclusive\": \"{{msgTo}}\",\n  \"page_size\": 10\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "if(pm.variables.get(\"msgReady\")!==\"YES\"){pm.execution.skipRequest();stop(\"Full ordered preflight required\");}",
+              "",
+              "pm.request.headers.remove(\"Authorization\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v)stop(label);}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);",
+              "const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+              "const allowed=[\"QUEUED\",\"SENT\",\"DELIVERED\",\"FAILED\",\"SUPPRESSED\"];",
+              "function safe(x){return ![\"destination\",\"message_body\",\"recipient_snapshot\",\"recipient_id\",\"guardian_id\",\"permission_recorded_by_membership_id\",\"contact_verified_by_membership_id\"].some(k=>Object.prototype.hasOwnProperty.call(x,k))&&(x.destination_masked===null||/^[*]{3}[0-9]{4}$/.test(x.destination_masked));}",
+              "function list(institute,limit,status){const s=b.summary;ok(pm.response.code===200&&b.institute_id===institute&&b.date_basis===\"CAPTURED_AT\"&&b.timezone===\"Asia/Colombo\"&&s&&Array.isArray(b.items)&&b.items.length<=limit&&[\"delivery_count\",\"queued_count\",\"sent_count\",\"delivered_count\",\"failed_count\",\"suppressed_count\"].every(k=>Number.isInteger(s[k])&&s[k]>=0)&&s.delivery_count===s.queued_count+s.sent_count+s.delivered_count+s.failed_count+s.suppressed_count&&b.items.every(x=>safe(x)&&uuid.test(x.delivery_id)&&uuid.test(x.event_id)&&allowed.includes(x.delivery_status)&&Number.isInteger(x.attempt_count)&&x.attempt_count>=0&&(!status||x.delivery_status===status))&&typeof b.has_more===\"boolean\"&&(b.has_more?b.next_cursor&&uuid.test(b.next_cursor.after_delivery_id)&&Number.isFinite(Date.parse(b.next_cursor.after_captured_at)):b.next_cursor===null),\"Scoped history, status totals and masked contact\");}",
+              "ok([401,403,404].includes(pm.response.code),\"Anonymous denied\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Filter QUEUED",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/list_notification_history",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"from_date\": \"{{msgFrom}}\",\n  \"to_date_exclusive\": \"{{msgTo}}\",\n  \"page_size\": 10,\n  \"status_filter\": \"QUEUED\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "if(pm.variables.get(\"msgReady\")!==\"YES\"){pm.execution.skipRequest();stop(\"Full ordered preflight required\");}",
+              "",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const attRunToken=pm.variables.get(\"msgTokenA\");if(typeof attRunToken!==\"string\"||!attRunToken){pm.execution.skipRequest();stop(\"Run full collection for authentication\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",attRunToken].join(\" \")});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v)stop(label);}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);",
+              "const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+              "const allowed=[\"QUEUED\",\"SENT\",\"DELIVERED\",\"FAILED\",\"SUPPRESSED\"];",
+              "function safe(x){return ![\"destination\",\"message_body\",\"recipient_snapshot\",\"recipient_id\",\"guardian_id\",\"permission_recorded_by_membership_id\",\"contact_verified_by_membership_id\"].some(k=>Object.prototype.hasOwnProperty.call(x,k))&&(x.destination_masked===null||/^[*]{3}[0-9]{4}$/.test(x.destination_masked));}",
+              "function list(institute,limit,status){const s=b.summary;ok(pm.response.code===200&&b.institute_id===institute&&b.date_basis===\"CAPTURED_AT\"&&b.timezone===\"Asia/Colombo\"&&s&&Array.isArray(b.items)&&b.items.length<=limit&&[\"delivery_count\",\"queued_count\",\"sent_count\",\"delivered_count\",\"failed_count\",\"suppressed_count\"].every(k=>Number.isInteger(s[k])&&s[k]>=0)&&s.delivery_count===s.queued_count+s.sent_count+s.delivered_count+s.failed_count+s.suppressed_count&&b.items.every(x=>safe(x)&&uuid.test(x.delivery_id)&&uuid.test(x.event_id)&&allowed.includes(x.delivery_status)&&Number.isInteger(x.attempt_count)&&x.attempt_count>=0&&(!status||x.delivery_status===status))&&typeof b.has_more===\"boolean\"&&(b.has_more?b.next_cursor&&uuid.test(b.next_cursor.after_delivery_id)&&Number.isFinite(Date.parse(b.next_cursor.after_captured_at)):b.next_cursor===null),\"Scoped history, status totals and masked contact\");}",
+              "list(pm.environment.get(\"ownerAInstituteId\"),10,\"QUEUED\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Filter FAILED",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/list_notification_history",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"from_date\": \"{{msgFrom}}\",\n  \"to_date_exclusive\": \"{{msgTo}}\",\n  \"page_size\": 10,\n  \"status_filter\": \"FAILED\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "if(pm.variables.get(\"msgReady\")!==\"YES\"){pm.execution.skipRequest();stop(\"Full ordered preflight required\");}",
+              "",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const attRunToken=pm.variables.get(\"msgTokenA\");if(typeof attRunToken!==\"string\"||!attRunToken){pm.execution.skipRequest();stop(\"Run full collection for authentication\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",attRunToken].join(\" \")});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v)stop(label);}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);",
+              "const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+              "const allowed=[\"QUEUED\",\"SENT\",\"DELIVERED\",\"FAILED\",\"SUPPRESSED\"];",
+              "function safe(x){return ![\"destination\",\"message_body\",\"recipient_snapshot\",\"recipient_id\",\"guardian_id\",\"permission_recorded_by_membership_id\",\"contact_verified_by_membership_id\"].some(k=>Object.prototype.hasOwnProperty.call(x,k))&&(x.destination_masked===null||/^[*]{3}[0-9]{4}$/.test(x.destination_masked));}",
+              "function list(institute,limit,status){const s=b.summary;ok(pm.response.code===200&&b.institute_id===institute&&b.date_basis===\"CAPTURED_AT\"&&b.timezone===\"Asia/Colombo\"&&s&&Array.isArray(b.items)&&b.items.length<=limit&&[\"delivery_count\",\"queued_count\",\"sent_count\",\"delivered_count\",\"failed_count\",\"suppressed_count\"].every(k=>Number.isInteger(s[k])&&s[k]>=0)&&s.delivery_count===s.queued_count+s.sent_count+s.delivered_count+s.failed_count+s.suppressed_count&&b.items.every(x=>safe(x)&&uuid.test(x.delivery_id)&&uuid.test(x.event_id)&&allowed.includes(x.delivery_status)&&Number.isInteger(x.attempt_count)&&x.attempt_count>=0&&(!status||x.delivery_status===status))&&typeof b.has_more===\"boolean\"&&(b.has_more?b.next_cursor&&uuid.test(b.next_cursor.after_delivery_id)&&Number.isFinite(Date.parse(b.next_cursor.after_captured_at)):b.next_cursor===null),\"Scoped history, status totals and masked contact\");}",
+              "list(pm.environment.get(\"ownerAInstituteId\"),10,\"FAILED\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Filter SENT",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/list_notification_history",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"from_date\": \"{{msgFrom}}\",\n  \"to_date_exclusive\": \"{{msgTo}}\",\n  \"page_size\": 10,\n  \"status_filter\": \"SENT\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "if(pm.variables.get(\"msgReady\")!==\"YES\"){pm.execution.skipRequest();stop(\"Full ordered preflight required\");}",
+              "",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const attRunToken=pm.variables.get(\"msgTokenA\");if(typeof attRunToken!==\"string\"||!attRunToken){pm.execution.skipRequest();stop(\"Run full collection for authentication\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",attRunToken].join(\" \")});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v)stop(label);}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);",
+              "const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+              "const allowed=[\"QUEUED\",\"SENT\",\"DELIVERED\",\"FAILED\",\"SUPPRESSED\"];",
+              "function safe(x){return ![\"destination\",\"message_body\",\"recipient_snapshot\",\"recipient_id\",\"guardian_id\",\"permission_recorded_by_membership_id\",\"contact_verified_by_membership_id\"].some(k=>Object.prototype.hasOwnProperty.call(x,k))&&(x.destination_masked===null||/^[*]{3}[0-9]{4}$/.test(x.destination_masked));}",
+              "function list(institute,limit,status){const s=b.summary;ok(pm.response.code===200&&b.institute_id===institute&&b.date_basis===\"CAPTURED_AT\"&&b.timezone===\"Asia/Colombo\"&&s&&Array.isArray(b.items)&&b.items.length<=limit&&[\"delivery_count\",\"queued_count\",\"sent_count\",\"delivered_count\",\"failed_count\",\"suppressed_count\"].every(k=>Number.isInteger(s[k])&&s[k]>=0)&&s.delivery_count===s.queued_count+s.sent_count+s.delivered_count+s.failed_count+s.suppressed_count&&b.items.every(x=>safe(x)&&uuid.test(x.delivery_id)&&uuid.test(x.event_id)&&allowed.includes(x.delivery_status)&&Number.isInteger(x.attempt_count)&&x.attempt_count>=0&&(!status||x.delivery_status===status))&&typeof b.has_more===\"boolean\"&&(b.has_more?b.next_cursor&&uuid.test(b.next_cursor.after_delivery_id)&&Number.isFinite(Date.parse(b.next_cursor.after_captured_at)):b.next_cursor===null),\"Scoped history, status totals and masked contact\");}",
+              "list(pm.environment.get(\"ownerAInstituteId\"),10,\"SENT\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Filter DELIVERED",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/list_notification_history",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"from_date\": \"{{msgFrom}}\",\n  \"to_date_exclusive\": \"{{msgTo}}\",\n  \"page_size\": 10,\n  \"status_filter\": \"DELIVERED\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "if(pm.variables.get(\"msgReady\")!==\"YES\"){pm.execution.skipRequest();stop(\"Full ordered preflight required\");}",
+              "",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const attRunToken=pm.variables.get(\"msgTokenA\");if(typeof attRunToken!==\"string\"||!attRunToken){pm.execution.skipRequest();stop(\"Run full collection for authentication\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",attRunToken].join(\" \")});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v)stop(label);}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);",
+              "const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+              "const allowed=[\"QUEUED\",\"SENT\",\"DELIVERED\",\"FAILED\",\"SUPPRESSED\"];",
+              "function safe(x){return ![\"destination\",\"message_body\",\"recipient_snapshot\",\"recipient_id\",\"guardian_id\",\"permission_recorded_by_membership_id\",\"contact_verified_by_membership_id\"].some(k=>Object.prototype.hasOwnProperty.call(x,k))&&(x.destination_masked===null||/^[*]{3}[0-9]{4}$/.test(x.destination_masked));}",
+              "function list(institute,limit,status){const s=b.summary;ok(pm.response.code===200&&b.institute_id===institute&&b.date_basis===\"CAPTURED_AT\"&&b.timezone===\"Asia/Colombo\"&&s&&Array.isArray(b.items)&&b.items.length<=limit&&[\"delivery_count\",\"queued_count\",\"sent_count\",\"delivered_count\",\"failed_count\",\"suppressed_count\"].every(k=>Number.isInteger(s[k])&&s[k]>=0)&&s.delivery_count===s.queued_count+s.sent_count+s.delivered_count+s.failed_count+s.suppressed_count&&b.items.every(x=>safe(x)&&uuid.test(x.delivery_id)&&uuid.test(x.event_id)&&allowed.includes(x.delivery_status)&&Number.isInteger(x.attempt_count)&&x.attempt_count>=0&&(!status||x.delivery_status===status))&&typeof b.has_more===\"boolean\"&&(b.has_more?b.next_cursor&&uuid.test(b.next_cursor.after_delivery_id)&&Number.isFinite(Date.parse(b.next_cursor.after_captured_at)):b.next_cursor===null),\"Scoped history, status totals and masked contact\");}",
+              "list(pm.environment.get(\"ownerAInstituteId\"),10,\"DELIVERED\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Filter SUPPRESSED",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/list_notification_history",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"from_date\": \"{{msgFrom}}\",\n  \"to_date_exclusive\": \"{{msgTo}}\",\n  \"page_size\": 10,\n  \"status_filter\": \"SUPPRESSED\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "if(pm.variables.get(\"msgReady\")!==\"YES\"){pm.execution.skipRequest();stop(\"Full ordered preflight required\");}",
+              "",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const attRunToken=pm.variables.get(\"msgTokenA\");if(typeof attRunToken!==\"string\"||!attRunToken){pm.execution.skipRequest();stop(\"Run full collection for authentication\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",attRunToken].join(\" \")});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v)stop(label);}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);",
+              "const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+              "const allowed=[\"QUEUED\",\"SENT\",\"DELIVERED\",\"FAILED\",\"SUPPRESSED\"];",
+              "function safe(x){return ![\"destination\",\"message_body\",\"recipient_snapshot\",\"recipient_id\",\"guardian_id\",\"permission_recorded_by_membership_id\",\"contact_verified_by_membership_id\"].some(k=>Object.prototype.hasOwnProperty.call(x,k))&&(x.destination_masked===null||/^[*]{3}[0-9]{4}$/.test(x.destination_masked));}",
+              "function list(institute,limit,status){const s=b.summary;ok(pm.response.code===200&&b.institute_id===institute&&b.date_basis===\"CAPTURED_AT\"&&b.timezone===\"Asia/Colombo\"&&s&&Array.isArray(b.items)&&b.items.length<=limit&&[\"delivery_count\",\"queued_count\",\"sent_count\",\"delivered_count\",\"failed_count\",\"suppressed_count\"].every(k=>Number.isInteger(s[k])&&s[k]>=0)&&s.delivery_count===s.queued_count+s.sent_count+s.delivered_count+s.failed_count+s.suppressed_count&&b.items.every(x=>safe(x)&&uuid.test(x.delivery_id)&&uuid.test(x.event_id)&&allowed.includes(x.delivery_status)&&Number.isInteger(x.attempt_count)&&x.attempt_count>=0&&(!status||x.delivery_status===status))&&typeof b.has_more===\"boolean\"&&(b.has_more?b.next_cursor&&uuid.test(b.next_cursor.after_delivery_id)&&Number.isFinite(Date.parse(b.next_cursor.after_captured_at)):b.next_cursor===null),\"Scoped history, status totals and masked contact\");}",
+              "list(pm.environment.get(\"ownerAInstituteId\"),10,\"SUPPRESSED\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Unknown source returns empty",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/list_notification_history",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"from_date\": \"{{msgFrom}}\",\n  \"to_date_exclusive\": \"{{msgTo}}\",\n  \"page_size\": 10,\n  \"target_source_id\": \"{{msgUnknown}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "if(pm.variables.get(\"msgReady\")!==\"YES\"){pm.execution.skipRequest();stop(\"Full ordered preflight required\");}",
+              "",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const attRunToken=pm.variables.get(\"msgTokenA\");if(typeof attRunToken!==\"string\"||!attRunToken){pm.execution.skipRequest();stop(\"Run full collection for authentication\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",attRunToken].join(\" \")});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v)stop(label);}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);",
+              "const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+              "const allowed=[\"QUEUED\",\"SENT\",\"DELIVERED\",\"FAILED\",\"SUPPRESSED\"];",
+              "function safe(x){return ![\"destination\",\"message_body\",\"recipient_snapshot\",\"recipient_id\",\"guardian_id\",\"permission_recorded_by_membership_id\",\"contact_verified_by_membership_id\"].some(k=>Object.prototype.hasOwnProperty.call(x,k))&&(x.destination_masked===null||/^[*]{3}[0-9]{4}$/.test(x.destination_masked));}",
+              "function list(institute,limit,status){const s=b.summary;ok(pm.response.code===200&&b.institute_id===institute&&b.date_basis===\"CAPTURED_AT\"&&b.timezone===\"Asia/Colombo\"&&s&&Array.isArray(b.items)&&b.items.length<=limit&&[\"delivery_count\",\"queued_count\",\"sent_count\",\"delivered_count\",\"failed_count\",\"suppressed_count\"].every(k=>Number.isInteger(s[k])&&s[k]>=0)&&s.delivery_count===s.queued_count+s.sent_count+s.delivered_count+s.failed_count+s.suppressed_count&&b.items.every(x=>safe(x)&&uuid.test(x.delivery_id)&&uuid.test(x.event_id)&&allowed.includes(x.delivery_status)&&Number.isInteger(x.attempt_count)&&x.attempt_count>=0&&(!status||x.delivery_status===status))&&typeof b.has_more===\"boolean\"&&(b.has_more?b.next_cursor&&uuid.test(b.next_cursor.after_delivery_id)&&Number.isFinite(Date.parse(b.next_cursor.after_captured_at)):b.next_cursor===null),\"Scoped history, status totals and masked contact\");}",
+              "list(pm.environment.get(\"ownerAInstituteId\"),10);ok(b.items.length===0&&b.summary.delivery_count===0&&!b.has_more,\"Unknown source not disclosed\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Invalid status rejected",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/list_notification_history",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"from_date\": \"{{msgFrom}}\",\n  \"to_date_exclusive\": \"{{msgTo}}\",\n  \"page_size\": 10,\n  \"status_filter\": \"INVALID\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "if(pm.variables.get(\"msgReady\")!==\"YES\"){pm.execution.skipRequest();stop(\"Full ordered preflight required\");}",
+              "",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const attRunToken=pm.variables.get(\"msgTokenA\");if(typeof attRunToken!==\"string\"||!attRunToken){pm.execution.skipRequest();stop(\"Run full collection for authentication\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",attRunToken].join(\" \")});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v)stop(label);}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);",
+              "const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+              "const allowed=[\"QUEUED\",\"SENT\",\"DELIVERED\",\"FAILED\",\"SUPPRESSED\"];",
+              "function safe(x){return ![\"destination\",\"message_body\",\"recipient_snapshot\",\"recipient_id\",\"guardian_id\",\"permission_recorded_by_membership_id\",\"contact_verified_by_membership_id\"].some(k=>Object.prototype.hasOwnProperty.call(x,k))&&(x.destination_masked===null||/^[*]{3}[0-9]{4}$/.test(x.destination_masked));}",
+              "function list(institute,limit,status){const s=b.summary;ok(pm.response.code===200&&b.institute_id===institute&&b.date_basis===\"CAPTURED_AT\"&&b.timezone===\"Asia/Colombo\"&&s&&Array.isArray(b.items)&&b.items.length<=limit&&[\"delivery_count\",\"queued_count\",\"sent_count\",\"delivered_count\",\"failed_count\",\"suppressed_count\"].every(k=>Number.isInteger(s[k])&&s[k]>=0)&&s.delivery_count===s.queued_count+s.sent_count+s.delivered_count+s.failed_count+s.suppressed_count&&b.items.every(x=>safe(x)&&uuid.test(x.delivery_id)&&uuid.test(x.event_id)&&allowed.includes(x.delivery_status)&&Number.isInteger(x.attempt_count)&&x.attempt_count>=0&&(!status||x.delivery_status===status))&&typeof b.has_more===\"boolean\"&&(b.has_more?b.next_cursor&&uuid.test(b.next_cursor.after_delivery_id)&&Number.isFinite(Date.parse(b.next_cursor.after_captured_at)):b.next_cursor===null),\"Scoped history, status totals and masked contact\");}",
+              "ok(pm.response.code>=400&&pm.response.code<500&&b?.code===\"22023\"&&b.details===\"INVALID_NOTIFICATION_FILTER\",\"Invalid filter rejected\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Invalid date rejected",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/list_notification_history",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"from_date\": \"2026-02-30\",\n  \"to_date_exclusive\": \"{{msgTo}}\",\n  \"page_size\": 10\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "if(pm.variables.get(\"msgReady\")!==\"YES\"){pm.execution.skipRequest();stop(\"Full ordered preflight required\");}",
+              "",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const attRunToken=pm.variables.get(\"msgTokenA\");if(typeof attRunToken!==\"string\"||!attRunToken){pm.execution.skipRequest();stop(\"Run full collection for authentication\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",attRunToken].join(\" \")});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v)stop(label);}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);",
+              "const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+              "const allowed=[\"QUEUED\",\"SENT\",\"DELIVERED\",\"FAILED\",\"SUPPRESSED\"];",
+              "function safe(x){return ![\"destination\",\"message_body\",\"recipient_snapshot\",\"recipient_id\",\"guardian_id\",\"permission_recorded_by_membership_id\",\"contact_verified_by_membership_id\"].some(k=>Object.prototype.hasOwnProperty.call(x,k))&&(x.destination_masked===null||/^[*]{3}[0-9]{4}$/.test(x.destination_masked));}",
+              "function list(institute,limit,status){const s=b.summary;ok(pm.response.code===200&&b.institute_id===institute&&b.date_basis===\"CAPTURED_AT\"&&b.timezone===\"Asia/Colombo\"&&s&&Array.isArray(b.items)&&b.items.length<=limit&&[\"delivery_count\",\"queued_count\",\"sent_count\",\"delivered_count\",\"failed_count\",\"suppressed_count\"].every(k=>Number.isInteger(s[k])&&s[k]>=0)&&s.delivery_count===s.queued_count+s.sent_count+s.delivered_count+s.failed_count+s.suppressed_count&&b.items.every(x=>safe(x)&&uuid.test(x.delivery_id)&&uuid.test(x.event_id)&&allowed.includes(x.delivery_status)&&Number.isInteger(x.attempt_count)&&x.attempt_count>=0&&(!status||x.delivery_status===status))&&typeof b.has_more===\"boolean\"&&(b.has_more?b.next_cursor&&uuid.test(b.next_cursor.after_delivery_id)&&Number.isFinite(Date.parse(b.next_cursor.after_captured_at)):b.next_cursor===null),\"Scoped history, status totals and masked contact\");}",
+              "ok(pm.response.code>=400&&pm.response.code<500&&b?.code===\"22023\"&&b.details===\"INVALID_NOTIFICATION_FILTER\",\"Invalid filter rejected\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Invalid page size rejected",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/list_notification_history",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"from_date\": \"{{msgFrom}}\",\n  \"to_date_exclusive\": \"{{msgTo}}\",\n  \"page_size\": 0\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "if(pm.variables.get(\"msgReady\")!==\"YES\"){pm.execution.skipRequest();stop(\"Full ordered preflight required\");}",
+              "",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const attRunToken=pm.variables.get(\"msgTokenA\");if(typeof attRunToken!==\"string\"||!attRunToken){pm.execution.skipRequest();stop(\"Run full collection for authentication\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",attRunToken].join(\" \")});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v)stop(label);}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);",
+              "const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+              "const allowed=[\"QUEUED\",\"SENT\",\"DELIVERED\",\"FAILED\",\"SUPPRESSED\"];",
+              "function safe(x){return ![\"destination\",\"message_body\",\"recipient_snapshot\",\"recipient_id\",\"guardian_id\",\"permission_recorded_by_membership_id\",\"contact_verified_by_membership_id\"].some(k=>Object.prototype.hasOwnProperty.call(x,k))&&(x.destination_masked===null||/^[*]{3}[0-9]{4}$/.test(x.destination_masked));}",
+              "function list(institute,limit,status){const s=b.summary;ok(pm.response.code===200&&b.institute_id===institute&&b.date_basis===\"CAPTURED_AT\"&&b.timezone===\"Asia/Colombo\"&&s&&Array.isArray(b.items)&&b.items.length<=limit&&[\"delivery_count\",\"queued_count\",\"sent_count\",\"delivered_count\",\"failed_count\",\"suppressed_count\"].every(k=>Number.isInteger(s[k])&&s[k]>=0)&&s.delivery_count===s.queued_count+s.sent_count+s.delivered_count+s.failed_count+s.suppressed_count&&b.items.every(x=>safe(x)&&uuid.test(x.delivery_id)&&uuid.test(x.event_id)&&allowed.includes(x.delivery_status)&&Number.isInteger(x.attempt_count)&&x.attempt_count>=0&&(!status||x.delivery_status===status))&&typeof b.has_more===\"boolean\"&&(b.has_more?b.next_cursor&&uuid.test(b.next_cursor.after_delivery_id)&&Number.isFinite(Date.parse(b.next_cursor.after_captured_at)):b.next_cursor===null),\"Scoped history, status totals and masked contact\");}",
+              "ok(pm.response.code>=400&&pm.response.code<500&&b?.code===\"22023\"&&b.details===\"INVALID_NOTIFICATION_FILTER\",\"Invalid filter rejected\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Unpaired cursor rejected",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/list_notification_history",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"from_date\": \"{{msgFrom}}\",\n  \"to_date_exclusive\": \"{{msgTo}}\",\n  \"page_size\": 10,\n  \"after_delivery_id\": \"{{msgUnknown}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "if(pm.variables.get(\"msgReady\")!==\"YES\"){pm.execution.skipRequest();stop(\"Full ordered preflight required\");}",
+              "",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const attRunToken=pm.variables.get(\"msgTokenA\");if(typeof attRunToken!==\"string\"||!attRunToken){pm.execution.skipRequest();stop(\"Run full collection for authentication\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",attRunToken].join(\" \")});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v)stop(label);}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);",
+              "const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+              "const allowed=[\"QUEUED\",\"SENT\",\"DELIVERED\",\"FAILED\",\"SUPPRESSED\"];",
+              "function safe(x){return ![\"destination\",\"message_body\",\"recipient_snapshot\",\"recipient_id\",\"guardian_id\",\"permission_recorded_by_membership_id\",\"contact_verified_by_membership_id\"].some(k=>Object.prototype.hasOwnProperty.call(x,k))&&(x.destination_masked===null||/^[*]{3}[0-9]{4}$/.test(x.destination_masked));}",
+              "function list(institute,limit,status){const s=b.summary;ok(pm.response.code===200&&b.institute_id===institute&&b.date_basis===\"CAPTURED_AT\"&&b.timezone===\"Asia/Colombo\"&&s&&Array.isArray(b.items)&&b.items.length<=limit&&[\"delivery_count\",\"queued_count\",\"sent_count\",\"delivered_count\",\"failed_count\",\"suppressed_count\"].every(k=>Number.isInteger(s[k])&&s[k]>=0)&&s.delivery_count===s.queued_count+s.sent_count+s.delivered_count+s.failed_count+s.suppressed_count&&b.items.every(x=>safe(x)&&uuid.test(x.delivery_id)&&uuid.test(x.event_id)&&allowed.includes(x.delivery_status)&&Number.isInteger(x.attempt_count)&&x.attempt_count>=0&&(!status||x.delivery_status===status))&&typeof b.has_more===\"boolean\"&&(b.has_more?b.next_cursor&&uuid.test(b.next_cursor.after_delivery_id)&&Number.isFinite(Date.parse(b.next_cursor.after_captured_at)):b.next_cursor===null),\"Scoped history, status totals and masked contact\");}",
+              "ok(pm.response.code>=400&&pm.response.code<500&&b?.code===\"22023\"&&b.details===\"INVALID_NOTIFICATION_FILTER\",\"Invalid filter rejected\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Unknown delivery detail rejected",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/get_notification_details",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"target_delivery_id\": \"{{msgUnknown}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "if(pm.variables.get(\"msgReady\")!==\"YES\"){pm.execution.skipRequest();stop(\"Full ordered preflight required\");}",
+              "",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const attRunToken=pm.variables.get(\"msgTokenA\");if(typeof attRunToken!==\"string\"||!attRunToken){pm.execution.skipRequest();stop(\"Run full collection for authentication\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",attRunToken].join(\" \")});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v)stop(label);}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);",
+              "const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+              "const allowed=[\"QUEUED\",\"SENT\",\"DELIVERED\",\"FAILED\",\"SUPPRESSED\"];",
+              "function safe(x){return ![\"destination\",\"message_body\",\"recipient_snapshot\",\"recipient_id\",\"guardian_id\",\"permission_recorded_by_membership_id\",\"contact_verified_by_membership_id\"].some(k=>Object.prototype.hasOwnProperty.call(x,k))&&(x.destination_masked===null||/^[*]{3}[0-9]{4}$/.test(x.destination_masked));}",
+              "function list(institute,limit,status){const s=b.summary;ok(pm.response.code===200&&b.institute_id===institute&&b.date_basis===\"CAPTURED_AT\"&&b.timezone===\"Asia/Colombo\"&&s&&Array.isArray(b.items)&&b.items.length<=limit&&[\"delivery_count\",\"queued_count\",\"sent_count\",\"delivered_count\",\"failed_count\",\"suppressed_count\"].every(k=>Number.isInteger(s[k])&&s[k]>=0)&&s.delivery_count===s.queued_count+s.sent_count+s.delivered_count+s.failed_count+s.suppressed_count&&b.items.every(x=>safe(x)&&uuid.test(x.delivery_id)&&uuid.test(x.event_id)&&allowed.includes(x.delivery_status)&&Number.isInteger(x.attempt_count)&&x.attempt_count>=0&&(!status||x.delivery_status===status))&&typeof b.has_more===\"boolean\"&&(b.has_more?b.next_cursor&&uuid.test(b.next_cursor.after_delivery_id)&&Number.isFinite(Date.parse(b.next_cursor.after_captured_at)):b.next_cursor===null),\"Scoped history, status totals and masked contact\");}",
+              "ok(pm.response.code>=400&&pm.response.code<500&&b?.code===\"22023\"&&b.details===\"NOTIFICATION_NOT_FOUND\",\"Unknown detail rejected\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Foreign owner denied detail",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/get_notification_details",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"target_delivery_id\": \"{{msgUnknown}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "if(pm.variables.get(\"msgReady\")!==\"YES\"){pm.execution.skipRequest();stop(\"Full ordered preflight required\");}",
+              "",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const attRunToken=pm.variables.get(\"msgTokenB\");if(typeof attRunToken!==\"string\"||!attRunToken){pm.execution.skipRequest();stop(\"Run full collection for authentication\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",attRunToken].join(\" \")});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v)stop(label);}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);",
+              "const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+              "const allowed=[\"QUEUED\",\"SENT\",\"DELIVERED\",\"FAILED\",\"SUPPRESSED\"];",
+              "function safe(x){return ![\"destination\",\"message_body\",\"recipient_snapshot\",\"recipient_id\",\"guardian_id\",\"permission_recorded_by_membership_id\",\"contact_verified_by_membership_id\"].some(k=>Object.prototype.hasOwnProperty.call(x,k))&&(x.destination_masked===null||/^[*]{3}[0-9]{4}$/.test(x.destination_masked));}",
+              "function list(institute,limit,status){const s=b.summary;ok(pm.response.code===200&&b.institute_id===institute&&b.date_basis===\"CAPTURED_AT\"&&b.timezone===\"Asia/Colombo\"&&s&&Array.isArray(b.items)&&b.items.length<=limit&&[\"delivery_count\",\"queued_count\",\"sent_count\",\"delivered_count\",\"failed_count\",\"suppressed_count\"].every(k=>Number.isInteger(s[k])&&s[k]>=0)&&s.delivery_count===s.queued_count+s.sent_count+s.delivered_count+s.failed_count+s.suppressed_count&&b.items.every(x=>safe(x)&&uuid.test(x.delivery_id)&&uuid.test(x.event_id)&&allowed.includes(x.delivery_status)&&Number.isInteger(x.attempt_count)&&x.attempt_count>=0&&(!status||x.delivery_status===status))&&typeof b.has_more===\"boolean\"&&(b.has_more?b.next_cursor&&uuid.test(b.next_cursor.after_delivery_id)&&Number.isFinite(Date.parse(b.next_cursor.after_captured_at)):b.next_cursor===null),\"Scoped history, status totals and masked contact\");}",
+              "ok([401,403].includes(pm.response.code)&&b?.code===\"42501\",\"Permission denied\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Existing delivery detail (if any)",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/get_notification_details",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"target_delivery_id\": \"{{msgFirstId}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "if(pm.variables.get(\"msgReady\")!==\"YES\"){pm.execution.skipRequest();stop(\"Full ordered preflight required\");}",
+              "if(!pm.variables.get(\"msgFirstId\"))pm.execution.skipRequest();",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const attRunToken=pm.variables.get(\"msgTokenA\");if(typeof attRunToken!==\"string\"||!attRunToken){pm.execution.skipRequest();stop(\"Run full collection for authentication\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",attRunToken].join(\" \")});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v)stop(label);}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);",
+              "const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+              "const allowed=[\"QUEUED\",\"SENT\",\"DELIVERED\",\"FAILED\",\"SUPPRESSED\"];",
+              "function safe(x){return ![\"destination\",\"message_body\",\"recipient_snapshot\",\"recipient_id\",\"guardian_id\",\"permission_recorded_by_membership_id\",\"contact_verified_by_membership_id\"].some(k=>Object.prototype.hasOwnProperty.call(x,k))&&(x.destination_masked===null||/^[*]{3}[0-9]{4}$/.test(x.destination_masked));}",
+              "function list(institute,limit,status){const s=b.summary;ok(pm.response.code===200&&b.institute_id===institute&&b.date_basis===\"CAPTURED_AT\"&&b.timezone===\"Asia/Colombo\"&&s&&Array.isArray(b.items)&&b.items.length<=limit&&[\"delivery_count\",\"queued_count\",\"sent_count\",\"delivered_count\",\"failed_count\",\"suppressed_count\"].every(k=>Number.isInteger(s[k])&&s[k]>=0)&&s.delivery_count===s.queued_count+s.sent_count+s.delivered_count+s.failed_count+s.suppressed_count&&b.items.every(x=>safe(x)&&uuid.test(x.delivery_id)&&uuid.test(x.event_id)&&allowed.includes(x.delivery_status)&&Number.isInteger(x.attempt_count)&&x.attempt_count>=0&&(!status||x.delivery_status===status))&&typeof b.has_more===\"boolean\"&&(b.has_more?b.next_cursor&&uuid.test(b.next_cursor.after_delivery_id)&&Number.isFinite(Date.parse(b.next_cursor.after_captured_at)):b.next_cursor===null),\"Scoped history, status totals and masked contact\");}",
+              "const first=JSON.parse(get(\"msgFirstRow\"));ok(pm.response.code===200&&safe(b)&&b.delivery_id===first.delivery_id&&b.event_id===first.event_id&&b.template_version===first.template_version&&b.source_id===first.source_id&&allowed.includes(b.delivery_status)&&allowed.includes(b.initial_status),\"Detail matches immutable source\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Unknown session preview rejected",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/preview_session_change_notifications",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"target_class_id\": \"{{msgUnknown}}\",\n  \"target_session_id\": \"{{msgUnknown}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "if(pm.variables.get(\"msgReady\")!==\"YES\"){pm.execution.skipRequest();stop(\"Full ordered preflight required\");}",
+              "",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const attRunToken=pm.variables.get(\"msgTokenA\");if(typeof attRunToken!==\"string\"||!attRunToken){pm.execution.skipRequest();stop(\"Run full collection for authentication\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",attRunToken].join(\" \")});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v)stop(label);}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);",
+              "ok(pm.response.code===400&&b?.code===\"22023\",\"Unknown preview rejected\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Foreign owner preview denied",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/preview_session_change_notifications",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"target_class_id\": \"{{msgUnknown}}\",\n  \"target_session_id\": \"{{msgUnknown}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "if(pm.variables.get(\"msgReady\")!==\"YES\"){pm.execution.skipRequest();stop(\"Full ordered preflight required\");}",
+              "",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const attRunToken=pm.variables.get(\"msgTokenB\");if(typeof attRunToken!==\"string\"||!attRunToken){pm.execution.skipRequest();stop(\"Run full collection for authentication\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",attRunToken].join(\" \")});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v)stop(label);}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);",
+              "ok([401,403].includes(pm.response.code)&&b?.code===\"42501\",\"Foreign preview denied\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Anonymous preview denied",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/preview_session_change_notifications",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"target_class_id\": \"{{msgUnknown}}\",\n  \"target_session_id\": \"{{msgUnknown}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "if(pm.variables.get(\"msgReady\")!==\"YES\"){pm.execution.skipRequest();stop(\"Full ordered preflight required\");}",
+              "",
+              "pm.request.headers.remove(\"Authorization\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v)stop(label);}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);",
+              "ok([401,403,404].includes(pm.response.code),\"Anonymous preview denied\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Final owner read and clear local credentials",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/list_notification_history",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"from_date\": \"{{msgFrom}}\",\n  \"to_date_exclusive\": \"{{msgTo}}\",\n  \"page_size\": 10\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "if(pm.variables.get(\"msgReady\")!==\"YES\"){pm.execution.skipRequest();stop(\"Full ordered preflight required\");}",
+              "",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const attRunToken=pm.variables.get(\"msgTokenA\");if(typeof attRunToken!==\"string\"||!attRunToken){pm.execution.skipRequest();stop(\"Run full collection for authentication\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",attRunToken].join(\" \")});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v)stop(label);}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);",
+              "const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+              "const allowed=[\"QUEUED\",\"SENT\",\"DELIVERED\",\"FAILED\",\"SUPPRESSED\"];",
+              "function safe(x){return ![\"destination\",\"message_body\",\"recipient_snapshot\",\"recipient_id\",\"guardian_id\",\"permission_recorded_by_membership_id\",\"contact_verified_by_membership_id\"].some(k=>Object.prototype.hasOwnProperty.call(x,k))&&(x.destination_masked===null||/^[*]{3}[0-9]{4}$/.test(x.destination_masked));}",
+              "function list(institute,limit,status){const s=b.summary;ok(pm.response.code===200&&b.institute_id===institute&&b.date_basis===\"CAPTURED_AT\"&&b.timezone===\"Asia/Colombo\"&&s&&Array.isArray(b.items)&&b.items.length<=limit&&[\"delivery_count\",\"queued_count\",\"sent_count\",\"delivered_count\",\"failed_count\",\"suppressed_count\"].every(k=>Number.isInteger(s[k])&&s[k]>=0)&&s.delivery_count===s.queued_count+s.sent_count+s.delivered_count+s.failed_count+s.suppressed_count&&b.items.every(x=>safe(x)&&uuid.test(x.delivery_id)&&uuid.test(x.event_id)&&allowed.includes(x.delivery_status)&&Number.isInteger(x.attempt_count)&&x.attempt_count>=0&&(!status||x.delivery_status===status))&&typeof b.has_more===\"boolean\"&&(b.has_more?b.next_cursor&&uuid.test(b.next_cursor.after_delivery_id)&&Number.isFinite(Date.parse(b.next_cursor.after_captured_at)):b.next_cursor===null),\"Scoped history, status totals and masked contact\");}",
+              "list(pm.environment.get(\"ownerAInstituteId\"),10);pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>{pm.variables.unset(\"msgToken\"+k);pm.variables.unset(\"msgUser\"+k);});[\"msgLogin\",\"msgFirstId\",\"msgFirstRow\"].forEach(k=>pm.variables.unset(k));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

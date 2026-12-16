@@ -757,3 +757,20 @@ jobs:
           python3 supabase/tests/ci/att-03-concurrency.py
           python3 supabase/tests/ci/att-04-concurrency.py
           docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci -c "do \$\$ begin if exists(select 1 from app_private.notification_events) or exists(select 1 from app_private.notification_deliveries) or exists(select 1 from app_private.notification_queue_events) or exists(select 1 from app_private.notification_dispatch_attempts) then raise exception 'ATT notification acceptance fixtures persisted'; end if; end \$\$;"
+      - name: Apply SCH session change notification capture and preview
+        shell: bash
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci -1 < supabase/migrations/20261216152000_sch_msg_session_notification_capture.sql
+      - name: Run SCH-MSG notification integration and class operation regressions
+        shell: bash
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci < supabase/tests/sch-msg-session-notifications.sql
+          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci < supabase/tests/cls-02-class-operations.sql
+          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci < supabase/tests/cls-02-recurring-session-generation.sql
+          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci -c "do \$\$ begin if exists(select 1 from app_private.notification_events) or exists(select 1 from app_private.notification_deliveries) or exists(select 1 from app_private.notification_queue_events) or exists(select 1 from app_private.notification_dispatch_attempts) then raise exception 'SCH notification fixtures persisted'; end if; end \$\$;"
