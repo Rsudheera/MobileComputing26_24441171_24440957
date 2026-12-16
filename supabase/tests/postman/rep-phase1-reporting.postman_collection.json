@@ -1,0 +1,1376 @@
+{
+  "info": {
+    "name": "REP — Reporting and dashboard acceptance (runtime auth)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Read-only synthetic development report, dashboard and export tests. Run after approved SQL and Edge deployment. No new environment values. No business mutations."
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const required=[\"baseUrl\",\"publishableKey\",\"ownerAEmail\",\"ownerAPassword\",\"ownerBEmail\",\"ownerBPassword\",\"staffEmail\",\"staffPassword\",\"ownerAInstituteId\",\"ownerBInstituteId\"];",
+          "const dev=\"https://gbyvposqacszorbagsuy.supabase.co\";",
+          "const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+          "const missing=required.filter(k=>{const v=pm.environment.get(k);return typeof v!==\"string\"||v.trim()===\"\";});",
+          "const issues=missing.length?[\"Missing or empty environment values: \"+missing.join(\", \")]:[];",
+          "const url=pm.environment.get(\"baseUrl\");if(typeof url===\"string\"&&url.trim().replace(/\\/$/,\"\")!==dev)issues.push(\"baseUrl must be the approved development project URL\");",
+          "const a=pm.environment.get(\"ownerAInstituteId\"),b=pm.environment.get(\"ownerBInstituteId\");",
+          "if(a&&!uuid.test(a))issues.push(\"ownerAInstituteId must be a UUID\");if(b&&!uuid.test(b))issues.push(\"ownerBInstituteId must be a UUID\");if(a&&b&&a.toLowerCase()===b.toLowerCase())issues.push(\"Institute IDs must be distinct\");",
+          "if(issues.length){const msg=\"REP preflight: \"+issues.join(\"; \");console.error(msg);pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>{pm.variables.unset(\"msgToken\"+k);pm.variables.unset(\"msgUser\"+k);});pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(msg);}",
+          "// Pin validated values to run-local scope to prevent conflicting global/data variables.",
+          "pm.variables.set(\"baseUrl\",dev);[\"publishableKey\",\"ownerAInstituteId\",\"ownerBInstituteId\"].forEach(k=>pm.variables.set(k,pm.environment.get(k)));",
+          "if(pm.info.requestName===\"Login ownerA\")console.info(\"REP preflight passed: development environment validated; no deployment flag required.\");"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Login ownerA",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/v1/token?grant_type=password",
+        "body": {
+          "mode": "raw",
+          "raw": "{{msgLogin}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function schStop(label){console.error(\"REP preflight: \"+label);pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>{pm.variables.unset(\"msgToken\"+k);pm.variables.unset(\"msgUser\"+k);});pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(label);}",
+              "pm.variables.set(\"msgReady\",\"NO\");",
+              "[\"A\",\"B\",\"S\"].forEach(k=>{pm.variables.unset(\"msgToken\"+k);pm.variables.unset(\"msgUser\"+k);});",
+              "[\"msgFirstId\",\"msgFirstRow\",\"msgStaffPermission\"].forEach(k=>pm.variables.unset(k));",
+              "const now=new Date(Date.now()+19800000);const y=now.getUTCFullYear(),m=now.getUTCMonth(),d=now.getUTCDate();",
+              "const fmt=(y,m,d)=>new Date(Date.UTC(y,m,d)).toISOString().slice(0,10);",
+              "pm.variables.set(\"msgFrom\",fmt(y,m,d-30));pm.variables.set(\"msgTo\",fmt(y,m,d+1));",
+              "pm.variables.set(\"msgUnknown\",pm.variables.replaceIn(\"{{$guid}}\"));",
+              "pm.variables.set(\"msgLogin\",JSON.stringify({email:pm.environment.get(\"ownerAEmail\"),password:pm.environment.get(\"ownerAPassword\")}));",
+              "pm.request.headers.remove(\"Authorization\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v)stop(label);}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);",
+              "ok(pm.response.code===200&&typeof b.access_token===\"string\"&&!!b.user?.id,\"ownerA authenticated\");put(\"msgTokenA\",b.access_token);put(\"msgUserA\",b.user.id);pm.variables.unset(\"msgLogin\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Login ownerB",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/v1/token?grant_type=password",
+        "body": {
+          "mode": "raw",
+          "raw": "{{msgLogin}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function schStop(label){console.error(\"REP preflight: \"+label);pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>{pm.variables.unset(\"msgToken\"+k);pm.variables.unset(\"msgUser\"+k);});pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(label);}",
+              "pm.variables.set(\"msgLogin\",JSON.stringify({email:pm.environment.get(\"ownerBEmail\"),password:pm.environment.get(\"ownerBPassword\")}));",
+              "pm.request.headers.remove(\"Authorization\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v)stop(label);}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);",
+              "ok(pm.response.code===200&&typeof b.access_token===\"string\"&&!!b.user?.id,\"ownerB authenticated\");put(\"msgTokenB\",b.access_token);put(\"msgUserB\",b.user.id);pm.variables.unset(\"msgLogin\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Login staff",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/v1/token?grant_type=password",
+        "body": {
+          "mode": "raw",
+          "raw": "{{msgLogin}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function schStop(label){console.error(\"REP preflight: \"+label);pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>{pm.variables.unset(\"msgToken\"+k);pm.variables.unset(\"msgUser\"+k);});pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(label);}",
+              "pm.variables.set(\"msgLogin\",JSON.stringify({email:pm.environment.get(\"staffEmail\"),password:pm.environment.get(\"staffPassword\")}));",
+              "pm.request.headers.remove(\"Authorization\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v)stop(label);}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);",
+              "ok(pm.response.code===200&&typeof b.access_token===\"string\"&&!!b.user?.id,\"staff authenticated\");put(\"msgTokenS\",b.access_token);put(\"msgUserS\",b.user.id);pm.variables.unset(\"msgLogin\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify synthetic institute A",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/institutes?id=eq.{{ownerAInstituteId}}&select=id,name,timezone,status"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function schStop(label){console.error(\"REP preflight: \"+label);pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>{pm.variables.unset(\"msgToken\"+k);pm.variables.unset(\"msgUser\"+k);});pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(label);}",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const attRunToken=pm.variables.get(\"msgTokenA\");if(typeof attRunToken!==\"string\"||!attRunToken){schStop(\"Run full collection for authentication\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",attRunToken].join(\" \")});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v)stop(label);}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);",
+              "ok(pm.response.code===200&&Array.isArray(b)&&b.length===1&&b[0].id===pm.environment.get(\"ownerAInstituteId\")&&b[0].name.startsWith(\"Synthetic integration ownerA \")&&b[0].timezone===\"Asia/Colombo\"&&b[0].status===\"ACTIVE\",\"Synthetic institute A verified\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify synthetic institute B",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/institutes?id=eq.{{ownerBInstituteId}}&select=id,name,timezone,status"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function schStop(label){console.error(\"REP preflight: \"+label);pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>{pm.variables.unset(\"msgToken\"+k);pm.variables.unset(\"msgUser\"+k);});pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(label);}",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const attRunToken=pm.variables.get(\"msgTokenB\");if(typeof attRunToken!==\"string\"||!attRunToken){schStop(\"Run full collection for authentication\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",attRunToken].join(\" \")});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v)stop(label);}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);",
+              "ok(pm.response.code===200&&Array.isArray(b)&&b.length===1&&b[0].id===pm.environment.get(\"ownerBInstituteId\")&&b[0].name.startsWith(\"Synthetic integration ownerB \")&&b[0].timezone===\"Asia/Colombo\"&&b[0].status===\"ACTIVE\",\"Synthetic institute B verified\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify membership A",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/institute_memberships?institute_id=eq.{{ownerAInstituteId}}&user_id=eq.{{msgUserA}}&select=id,role,status"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function schStop(label){console.error(\"REP preflight: \"+label);pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>{pm.variables.unset(\"msgToken\"+k);pm.variables.unset(\"msgUser\"+k);});pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(label);}",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const attRunToken=pm.variables.get(\"msgTokenA\");if(typeof attRunToken!==\"string\"||!attRunToken){schStop(\"Run full collection for authentication\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",attRunToken].join(\" \")});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v)stop(label);}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);",
+              "ok(pm.response.code===200&&Array.isArray(b)&&b.length===1&&b[0].role===\"OWNER_ADMIN\"&&b[0].status===\"ACTIVE\",\"Active OWNER_ADMIN membership\");",
+              "put(\"msgOwnerMembership\",b[0].id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify membership B",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/institute_memberships?institute_id=eq.{{ownerBInstituteId}}&user_id=eq.{{msgUserB}}&select=id,role,status"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function schStop(label){console.error(\"REP preflight: \"+label);pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>{pm.variables.unset(\"msgToken\"+k);pm.variables.unset(\"msgUser\"+k);});pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(label);}",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const attRunToken=pm.variables.get(\"msgTokenB\");if(typeof attRunToken!==\"string\"||!attRunToken){schStop(\"Run full collection for authentication\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",attRunToken].join(\" \")});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v)stop(label);}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);",
+              "ok(pm.response.code===200&&Array.isArray(b)&&b.length===1&&b[0].role===\"OWNER_ADMIN\"&&b[0].status===\"ACTIVE\",\"Active OWNER_ADMIN membership\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify membership S",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/institute_memberships?institute_id=eq.{{ownerAInstituteId}}&user_id=eq.{{msgUserS}}&select=id,role,status"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function schStop(label){console.error(\"REP preflight: \"+label);pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>{pm.variables.unset(\"msgToken\"+k);pm.variables.unset(\"msgUser\"+k);});pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(label);}",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const attRunToken=pm.variables.get(\"msgTokenS\");if(typeof attRunToken!==\"string\"||!attRunToken){schStop(\"Run full collection for authentication\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",attRunToken].join(\" \")});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v)stop(label);}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);",
+              "ok(pm.response.code===200&&Array.isArray(b)&&b.length===1&&b[0].role===\"ADMIN_STAFF\"&&b[0].status===\"ACTIVE\",\"Active ADMIN_STAFF membership\");ok(new Set([get(\"msgUserA\"),get(\"msgUserB\"),get(\"msgUserS\")]).size===3,\"Distinct accounts\");put(\"msgStaffMembership\",b[0].id);put(\"msgReady\",\"YES\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Determine staff notification permission",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/membership_permissions?institute_id=eq.{{ownerAInstituteId}}&membership_id=eq.{{msgStaffMembership}}&permission_code=eq.NOTIFICATION_MANAGE&select=permission_code"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function schStop(label){console.error(\"REP preflight: \"+label);pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>{pm.variables.unset(\"msgToken\"+k);pm.variables.unset(\"msgUser\"+k);});pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(label);}",
+              "if(pm.variables.get(\"msgReady\")!==\"YES\"){schStop(\"Run ordered preflight\");}",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const attRunToken=pm.variables.get(\"msgTokenA\");if(typeof attRunToken!==\"string\"||!attRunToken){schStop(\"Run full collection for authentication\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",attRunToken].join(\" \")});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v)stop(label);}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);",
+              "ok(pm.response.code===200&&Array.isArray(b)&&b.length<=1,\"Staff permission inspected without mutation\");put(\"msgStaffPermission\",b.length===1?\"YES\":\"NO\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Owner dashboard",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/get_institute_dashboard",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function schStop(label){console.error(\"REP preflight: \"+label);pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>{pm.variables.unset(\"msgToken\"+k);pm.variables.unset(\"msgUser\"+k);});pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(label);}",
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "if(pm.variables.get(\"msgReady\")!==\"YES\"){schStop(\"Full ordered preflight required\");}",
+              "",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const attRunToken=pm.variables.get(\"msgTokenA\");if(typeof attRunToken!==\"string\"||!attRunToken){schStop(\"Run full collection for authentication\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",attRunToken].join(\" \")});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v)stop(label);}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);",
+              "ok(pm.response.code===200&&b.institute_id===pm.environment.get(\"ownerAInstituteId\")&&b.finance&&b.attendance&&b.notifications&&b.sessions,\"Owner dashboard sections\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Weekly collections",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/preview_institute_report",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"report_kind\": \"COLLECTIONS\",\n  \"range_kind\": \"WEEK\",\n  \"page_size\": 1\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function schStop(label){console.error(\"REP preflight: \"+label);pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>{pm.variables.unset(\"msgToken\"+k);pm.variables.unset(\"msgUser\"+k);});pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(label);}",
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "if(pm.variables.get(\"msgReady\")!==\"YES\"){schStop(\"Full ordered preflight required\");}",
+              "",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const attRunToken=pm.variables.get(\"msgTokenA\");if(typeof attRunToken!==\"string\"||!attRunToken){schStop(\"Run full collection for authentication\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",attRunToken].join(\" \")});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v)stop(label);}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);",
+              "ok(pm.response.code===200&&b.schema_version===1&&Array.isArray(b.items)&&Number.isInteger(b.row_count)&&b.row_count>=b.items.length&&b.institute?.id===pm.environment.get(\"ownerAInstituteId\")&&b.timezone===\"Asia/Colombo\",\"Scoped report shape\");",
+              "ok(/^\\d+\\.\\d{2}$/.test(b.summary.collected_lkr)&&b.items.length<=1&&b.summary.transaction_count<=b.summary.allocation_count,\"Exact collection totals\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Monthly balances",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/preview_institute_report",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"report_kind\": \"BALANCES\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function schStop(label){console.error(\"REP preflight: \"+label);pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>{pm.variables.unset(\"msgToken\"+k);pm.variables.unset(\"msgUser\"+k);});pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(label);}",
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "if(pm.variables.get(\"msgReady\")!==\"YES\"){schStop(\"Full ordered preflight required\");}",
+              "",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const attRunToken=pm.variables.get(\"msgTokenA\");if(typeof attRunToken!==\"string\"||!attRunToken){schStop(\"Run full collection for authentication\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",attRunToken].join(\" \")});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v)stop(label);}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);",
+              "ok(pm.response.code===200&&b.schema_version===1&&Array.isArray(b.items)&&Number.isInteger(b.row_count)&&b.row_count>=b.items.length&&b.institute?.id===pm.environment.get(\"ownerAInstituteId\")&&b.timezone===\"Asia/Colombo\",\"Scoped report shape\");",
+              "const cents=x=>BigInt(x.replace(\".\",\"\"));ok(cents(b.summary.generated_lkr)===cents(b.summary.paid_lkr)+cents(b.summary.outstanding_lkr),\"Balance equation\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Monthly attendance",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/preview_institute_report",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"report_kind\": \"ATTENDANCE\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function schStop(label){console.error(\"REP preflight: \"+label);pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>{pm.variables.unset(\"msgToken\"+k);pm.variables.unset(\"msgUser\"+k);});pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(label);}",
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "if(pm.variables.get(\"msgReady\")!==\"YES\"){schStop(\"Full ordered preflight required\");}",
+              "",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const attRunToken=pm.variables.get(\"msgTokenA\");if(typeof attRunToken!==\"string\"||!attRunToken){schStop(\"Run full collection for authentication\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",attRunToken].join(\" \")});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v)stop(label);}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);",
+              "ok(pm.response.code===200&&b.schema_version===1&&Array.isArray(b.items)&&Number.isInteger(b.row_count)&&b.row_count>=b.items.length&&b.institute?.id===pm.environment.get(\"ownerAInstituteId\")&&b.timezone===\"Asia/Colombo\",\"Scoped report shape\");",
+              "ok(b.summary.denominator===b.summary.present_count+b.summary.absent_count&&(b.summary.denominator===0?b.summary.attendance_rate_percent===null:Math.abs(b.summary.attendance_rate_percent-100*b.summary.present_count/b.summary.denominator)<=0.0051),\"Finalized denominator and rate\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Foreign dashboard denied",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/get_institute_dashboard",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function schStop(label){console.error(\"REP preflight: \"+label);pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>{pm.variables.unset(\"msgToken\"+k);pm.variables.unset(\"msgUser\"+k);});pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(label);}",
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "if(pm.variables.get(\"msgReady\")!==\"YES\"){schStop(\"Full ordered preflight required\");}",
+              "",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const attRunToken=pm.variables.get(\"msgTokenB\");if(typeof attRunToken!==\"string\"||!attRunToken){schStop(\"Run full collection for authentication\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",attRunToken].join(\" \")});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v)stop(label);}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);",
+              "ok([401,403].includes(pm.response.code)&&b.code===\"42501\",\"Foreign dashboard denied\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Foreign report denied",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/preview_institute_report",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"report_kind\": \"COLLECTIONS\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function schStop(label){console.error(\"REP preflight: \"+label);pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>{pm.variables.unset(\"msgToken\"+k);pm.variables.unset(\"msgUser\"+k);});pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(label);}",
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "if(pm.variables.get(\"msgReady\")!==\"YES\"){schStop(\"Full ordered preflight required\");}",
+              "",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const attRunToken=pm.variables.get(\"msgTokenB\");if(typeof attRunToken!==\"string\"||!attRunToken){schStop(\"Run full collection for authentication\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",attRunToken].join(\" \")});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v)stop(label);}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);",
+              "ok([401,403].includes(pm.response.code)&&b.code===\"42501\",\"Foreign report denied\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Anonymous report denied",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/preview_institute_report",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"report_kind\": \"COLLECTIONS\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function schStop(label){console.error(\"REP preflight: \"+label);pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>{pm.variables.unset(\"msgToken\"+k);pm.variables.unset(\"msgUser\"+k);});pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(label);}",
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "if(pm.variables.get(\"msgReady\")!==\"YES\"){schStop(\"Full ordered preflight required\");}",
+              "",
+              "pm.request.headers.remove(\"Authorization\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v)stop(label);}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);",
+              "ok([401,403,404].includes(pm.response.code),\"Anonymous denied\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Foreign filter rejected",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/preview_institute_report",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"report_kind\": \"COLLECTIONS\",\n  \"target_class_id\": \"{{msgUnknown}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function schStop(label){console.error(\"REP preflight: \"+label);pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>{pm.variables.unset(\"msgToken\"+k);pm.variables.unset(\"msgUser\"+k);});pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(label);}",
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "if(pm.variables.get(\"msgReady\")!==\"YES\"){schStop(\"Full ordered preflight required\");}",
+              "",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const attRunToken=pm.variables.get(\"msgTokenA\");if(typeof attRunToken!==\"string\"||!attRunToken){schStop(\"Run full collection for authentication\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",attRunToken].join(\" \")});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v)stop(label);}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);",
+              "ok(pm.response.code===400&&b.code===\"22023\",\"Unknown filter rejected\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Invalid range rejected",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/preview_institute_report",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"report_kind\": \"COLLECTIONS\",\n  \"range_kind\": \"CUSTOM\",\n  \"from_date\": \"2026-12-02\",\n  \"to_date_exclusive\": \"2026-12-01\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function schStop(label){console.error(\"REP preflight: \"+label);pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>{pm.variables.unset(\"msgToken\"+k);pm.variables.unset(\"msgUser\"+k);});pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(label);}",
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "if(pm.variables.get(\"msgReady\")!==\"YES\"){schStop(\"Full ordered preflight required\");}",
+              "",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const attRunToken=pm.variables.get(\"msgTokenA\");if(typeof attRunToken!==\"string\"||!attRunToken){schStop(\"Run full collection for authentication\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",attRunToken].join(\" \")});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v)stop(label);}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);",
+              "ok(pm.response.code===400&&b.code===\"22023\",\"Invalid range rejected\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Owner export projection",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/get_institute_report_export",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"report_kind\": \"COLLECTIONS\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function schStop(label){console.error(\"REP preflight: \"+label);pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>{pm.variables.unset(\"msgToken\"+k);pm.variables.unset(\"msgUser\"+k);});pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(label);}",
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "if(pm.variables.get(\"msgReady\")!==\"YES\"){schStop(\"Full ordered preflight required\");}",
+              "",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const attRunToken=pm.variables.get(\"msgTokenA\");if(typeof attRunToken!==\"string\"||!attRunToken){schStop(\"Run full collection for authentication\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",attRunToken].join(\" \")});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v)stop(label);}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);",
+              "ok(pm.response.code===200&&b.schema_version===1&&Array.isArray(b.items)&&Number.isInteger(b.row_count)&&b.row_count>=b.items.length&&b.institute?.id===pm.environment.get(\"ownerAInstituteId\")&&b.timezone===\"Asia/Colombo\",\"Scoped report shape\");",
+              "ok(b.has_more===false&&b.items.length===b.row_count,\"Complete export projection\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Foreign export denied",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/get_institute_report_export",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"report_kind\": \"COLLECTIONS\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function schStop(label){console.error(\"REP preflight: \"+label);pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>{pm.variables.unset(\"msgToken\"+k);pm.variables.unset(\"msgUser\"+k);});pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(label);}",
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "if(pm.variables.get(\"msgReady\")!==\"YES\"){schStop(\"Full ordered preflight required\");}",
+              "",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const attRunToken=pm.variables.get(\"msgTokenB\");if(typeof attRunToken!==\"string\"||!attRunToken){schStop(\"Run full collection for authentication\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",attRunToken].join(\" \")});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v)stop(label);}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);",
+              "ok([401,403].includes(pm.response.code)&&b.code===\"42501\",\"Foreign export denied\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "CSV export",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/functions/v1/institute-report",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"report_kind\": \"COLLECTIONS\",\n  \"format\": \"csv\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function schStop(label){console.error(\"REP preflight: \"+label);pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>{pm.variables.unset(\"msgToken\"+k);pm.variables.unset(\"msgUser\"+k);});pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(label);}",
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "if(pm.variables.get(\"msgReady\")!==\"YES\"){schStop(\"Full ordered preflight required\");}",
+              "",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const attRunToken=pm.variables.get(\"msgTokenA\");if(typeof attRunToken!==\"string\"||!attRunToken){schStop(\"Run full collection for authentication\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",attRunToken].join(\" \")});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"CSV attachment\",()=>{pm.expect(pm.response.code).to.equal(200);pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"text/csv\");pm.expect(pm.response.text()).to.include(\"allocated_lkr\");pm.expect(pm.response.headers.get(\"Cache-Control\")).to.include(\"no-store\");});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "PDF export",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/functions/v1/institute-report",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"report_kind\": \"COLLECTIONS\",\n  \"format\": \"pdf\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function schStop(label){console.error(\"REP preflight: \"+label);pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>{pm.variables.unset(\"msgToken\"+k);pm.variables.unset(\"msgUser\"+k);});pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(label);}",
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "if(pm.variables.get(\"msgReady\")!==\"YES\"){schStop(\"Full ordered preflight required\");}",
+              "",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const attRunToken=pm.variables.get(\"msgTokenA\");if(typeof attRunToken!==\"string\"||!attRunToken){schStop(\"Run full collection for authentication\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",attRunToken].join(\" \")});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"PDF attachment\",()=>{pm.expect(pm.response.code).to.equal(200);pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/pdf\");pm.expect(pm.response.text()).to.include(\"%PDF-1.4\");});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Foreign CSV export denied",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/functions/v1/institute-report",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"report_kind\": \"COLLECTIONS\",\n  \"format\": \"csv\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function schStop(label){console.error(\"REP preflight: \"+label);pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>{pm.variables.unset(\"msgToken\"+k);pm.variables.unset(\"msgUser\"+k);});pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(label);}",
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "if(pm.variables.get(\"msgReady\")!==\"YES\"){schStop(\"Full ordered preflight required\");}",
+              "",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const attRunToken=pm.variables.get(\"msgTokenB\");if(typeof attRunToken!==\"string\"||!attRunToken){schStop(\"Run full collection for authentication\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",attRunToken].join(\" \")});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v)stop(label);}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);",
+              "ok([401,403].includes(pm.response.code),\"Foreign CSV denied\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Anonymous CSV export denied",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/functions/v1/institute-report",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"report_kind\": \"COLLECTIONS\",\n  \"format\": \"csv\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function schStop(label){console.error(\"REP preflight: \"+label);pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>{pm.variables.unset(\"msgToken\"+k);pm.variables.unset(\"msgUser\"+k);});pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(label);}",
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "if(pm.variables.get(\"msgReady\")!==\"YES\"){schStop(\"Full ordered preflight required\");}",
+              "",
+              "pm.request.headers.remove(\"Authorization\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v)stop(label);}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);",
+              "ok([401,403].includes(pm.response.code),\"Anonymous CSV denied\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Final dashboard and clear credentials",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/get_institute_dashboard",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function schStop(label){console.error(\"REP preflight: \"+label);pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>{pm.variables.unset(\"msgToken\"+k);pm.variables.unset(\"msgUser\"+k);});pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(label);}",
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "if(pm.variables.get(\"msgReady\")!==\"YES\"){schStop(\"Full ordered preflight required\");}",
+              "",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const attRunToken=pm.variables.get(\"msgTokenA\");if(typeof attRunToken!==\"string\"||!attRunToken){schStop(\"Run full collection for authentication\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",attRunToken].join(\" \")});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function stop(label){pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>pm.variables.unset(\"msgToken\"+k));pm.variables.unset(\"msgLogin\");pm.execution.setNextRequest(null);throw new Error(label);}",
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v)stop(label);}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);",
+              "ok(pm.response.code===200&&b.institute_id===pm.environment.get(\"ownerAInstituteId\"),\"Final scoped dashboard\");pm.variables.set(\"msgReady\",\"NO\");[\"A\",\"B\",\"S\"].forEach(k=>{pm.variables.unset(\"msgToken\"+k);pm.variables.unset(\"msgUser\"+k);});pm.variables.unset(\"msgLogin\");"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
