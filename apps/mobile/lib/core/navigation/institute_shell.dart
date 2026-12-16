@@ -1,3 +1,5 @@
+import 'package:tuition_mobile_app/features/payments/data/fee_obligation_repository.dart';
+import 'package:tuition_mobile_app/features/payments/presentation/fee_obligation_screen.dart';
 import 'package:tuition_mobile_app/features/payments/data/monthly_fee_repository.dart';
 import 'package:tuition_mobile_app/features/payments/presentation/monthly_fee_policy_section.dart';
 import 'package:tuition_mobile_app/features/enrolments/data/class_roster_repository.dart';
@@ -57,6 +59,8 @@ class _InstituteShellState extends State<InstituteShell> {
       ? ClassRosterRepository((widget.classSource as ClassRepository).client) : null;
   late final MonthlyFeeSource? _monthlyFeeSource = widget.classSource is ClassRepository
       ? MonthlyFeeRepository((widget.classSource as ClassRepository).client) : null;
+  late final FeeObligationSource? _obligationSource = widget.classSource is ClassRepository
+      ? FeeObligationRepository((widget.classSource as ClassRepository).client) : null;
   bool _showTeachers = false;
   late final TeacherSource? _teacherSource = widget.classSource is ClassRepository
       ? TeacherRepository((widget.classSource as ClassRepository).client) : null;
@@ -160,6 +164,11 @@ class _InstituteShellState extends State<InstituteShell> {
         timezone: institute.timezone,
         monthlyFeeSource: institute.hasPermission('PAYMENT_RECORD')?_monthlyFeeSource:null);
     }
+    if (_selected == InstituteDestination.payments && _obligationSource != null &&
+        institute.hasPermission('PAYMENT_RECORD')) {
+      return FeeObligationScreen(key: ValueKey('payments-${institute.id}'),
+        source: _obligationSource,instituteId: institute.id,timezone: institute.timezone);
+    }
     if (_selected == InstituteDestination.classes && widget.classSource != null) {
       return ClassScreen(key: ValueKey(institute.id), source: widget.classSource!,
         instituteId: institute.id, canManage: institute.isOwner,
@@ -194,7 +203,8 @@ class _InstituteShellState extends State<InstituteShell> {
                 Card(child: ListTile(
                   leading: Icon(d.icon), title: Text(d.label),
                   subtitle: Text(d == InstituteDestination.classes && widget.classSource != null
-                      ? 'Manage class catalogue' : d == InstituteDestination.students && _studentSource != null
+                      ? 'Manage class catalogue' : d == InstituteDestination.payments && _obligationSource != null
+                      ? 'View issued fees and actual balances' : d == InstituteDestination.students && _studentSource != null
                       ? 'Manage students and registration' : 'Module under development'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => _select(d),
@@ -222,7 +232,9 @@ class _InstituteShellState extends State<InstituteShell> {
               MonthlyFeePolicySection(key:ValueKey('institute-policy-${institute.id}'),
                 source:_monthlyFeeSource,instituteId:institute.id,
                 timezone:institute.timezone,isOwner:institute.isOwner),
-            if (institute.hasPermission('PAYMENT_RECORD')) _planned('Payment collection (pending backend)', Icons.payments_outlined),
+            if (institute.hasPermission('PAYMENT_RECORD'))
+              ListTile(leading:const Icon(Icons.payments_outlined),title:const Text('Fee obligations & balances'),
+                onTap:()=>_select(InstituteDestination.payments)),
             if (institute.hasPermission('ATTENDANCE_RECORD')) _planned('Attendance', Icons.fact_check_outlined),
             if (institute.hasPermission('REPORT_VIEW') || institute.hasPermission('REPORT_EXPORT'))
               _planned('Reports', Icons.bar_chart),
