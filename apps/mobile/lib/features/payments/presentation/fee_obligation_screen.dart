@@ -46,7 +46,8 @@ class _FeeObligationScreenState extends State<FeeObligationScreen>{
   void didUpdateWidget(covariant FeeObligationScreen old){
     super.didUpdateWidget(old);
     if(old.instituteId!=widget.instituteId||old.source!=widget.source||
-        old.timezone!=widget.timezone){
+        old.timezone!=widget.timezone||old.accountId!=widget.accountId||
+        old.collectorId!=widget.collectorId){
       _from=_currentMonth;_to=billingMonthAfter(_from,1);
       _filter='ALL';_studentId=null;_classId=null;_message='';
       _selectedPaymentIds.clear();_selectedPaymentStudent=null;

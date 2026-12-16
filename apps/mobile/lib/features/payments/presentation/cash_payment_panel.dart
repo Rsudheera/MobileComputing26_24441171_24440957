@@ -177,7 +177,9 @@ class _CashPaymentPanelState extends State<CashPaymentPanel>{
       if(!mounted){return;}
       setState(()=>_intent=recovering);
       final receipt=await widget.source.recover(recovering);
-      if(!mounted){return;}
+      if(!mounted||widget.accountId!=pending.accountId||
+          widget.instituteId!=pending.instituteId||
+          widget.collectorId!=pending.collectorId){return;}
       if(receipt!=null){
         await _confirmReceipt(recovering,receipt);
       }else{
