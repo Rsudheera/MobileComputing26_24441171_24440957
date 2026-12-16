@@ -39,3 +39,6 @@ verify_jwt = true
 
 [functions.institute-report]
 verify_jwt = true
+
+[functions.class-card]
+verify_jwt = true

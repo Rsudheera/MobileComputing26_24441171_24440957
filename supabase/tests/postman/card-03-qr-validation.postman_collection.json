@@ -195,10 +195,6 @@
           {
             "key": "apikey",
             "value": "{{publishableKey}}"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
           }
         ],
         "url": "{{baseUrl}}/rest/v1/institutes?id=eq.{{ownerAInstituteId}}&select=id,name,timezone,status"
@@ -212,6 +208,15 @@
               "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);throw new Error(label);}}",
               "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
               "ok(pm.response.code===200&&Array.isArray(b)&&b.length===1&&b[0].id===pm.environment.get(\"ownerAInstituteId\")&&b[0].name.startsWith(\"Synthetic integration ownerA \")&&b[0].timezone===\"Asia/Colombo\"&&b[0].status===\"ACTIVE\",\"Synthetic institute A verified\");"
+            ]
+          }
+        },
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.request.headers.remove('Authorization');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+pm.variables.get('payTokenA')});"
             ]
           }
         }
@@ -228,10 +233,6 @@
           {
             "key": "apikey",
             "value": "{{publishableKey}}"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenB}}"
           }
         ],
         "url": "{{baseUrl}}/rest/v1/institutes?id=eq.{{ownerBInstituteId}}&select=id,name,timezone,status"
@@ -245,6 +246,15 @@
               "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);throw new Error(label);}}",
               "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
               "ok(pm.response.code===200&&Array.isArray(b)&&b.length===1&&b[0].id===pm.environment.get(\"ownerBInstituteId\")&&b[0].name.startsWith(\"Synthetic integration ownerB \")&&b[0].timezone===\"Asia/Colombo\"&&b[0].status===\"ACTIVE\",\"Synthetic institute B verified\");"
+            ]
+          }
+        },
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.request.headers.remove('Authorization');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+pm.variables.get('payTokenB')});"
             ]
           }
         }
@@ -261,10 +271,6 @@
           {
             "key": "apikey",
             "value": "{{publishableKey}}"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
           }
         ],
         "url": "{{baseUrl}}/rest/v1/institute_memberships?institute_id=eq.{{ownerAInstituteId}}&user_id=eq.{{payUserA}}&select=id,role,status"
@@ -278,6 +284,15 @@
               "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);throw new Error(label);}}",
               "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
               "ok(pm.response.code===200&&Array.isArray(b)&&b.length===1&&b[0].role===\"OWNER_ADMIN\"&&b[0].status===\"ACTIVE\",\"Active OWNER_ADMIN membership\");"
+            ]
+          }
+        },
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.request.headers.remove('Authorization');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+pm.variables.get('payTokenA')});"
             ]
           }
         }
@@ -294,10 +309,6 @@
           {
             "key": "apikey",
             "value": "{{publishableKey}}"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenB}}"
           }
         ],
         "url": "{{baseUrl}}/rest/v1/institute_memberships?institute_id=eq.{{ownerBInstituteId}}&user_id=eq.{{payUserB}}&select=id,role,status"
@@ -311,6 +322,15 @@
               "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);throw new Error(label);}}",
               "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
               "ok(pm.response.code===200&&Array.isArray(b)&&b.length===1&&b[0].role===\"OWNER_ADMIN\"&&b[0].status===\"ACTIVE\",\"Active OWNER_ADMIN membership\");"
+            ]
+          }
+        },
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.request.headers.remove('Authorization');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+pm.variables.get('payTokenB')});"
             ]
           }
         }
@@ -327,10 +347,6 @@
           {
             "key": "apikey",
             "value": "{{publishableKey}}"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenS}}"
           }
         ],
         "url": "{{baseUrl}}/rest/v1/institute_memberships?institute_id=eq.{{ownerAInstituteId}}&user_id=eq.{{payUserS}}&select=id,role,status"
@@ -344,6 +360,15 @@
               "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);throw new Error(label);}}",
               "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
               "ok(pm.response.code===200&&Array.isArray(b)&&b.length===1&&b[0].role===\"ADMIN_STAFF\"&&b[0].status===\"ACTIVE\",\"Active ADMIN_STAFF membership\");ok(new Set([get(\"payUserA\"),get(\"payUserB\"),get(\"payUserS\")]).size===3,\"Distinct accounts\");put(\"payStaffMembership\",b[0].id);put(\"payReady\",\"YES\");"
+            ]
+          }
+        },
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.request.headers.remove('Authorization');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+pm.variables.get('payTokenS')});"
             ]
           }
         }
@@ -360,10 +385,6 @@
           {
             "key": "apikey",
             "value": "{{publishableKey}}"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
           }
         ],
         "url": "{{baseUrl}}/rest/v1/membership_permissions?institute_id=eq.{{ownerAInstituteId}}&membership_id=eq.{{payStaffMembership}}&permission_code=eq.ATTENDANCE_RECORD&select=permission_code"
@@ -375,7 +396,8 @@
             "type": "text/javascript",
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "pm.request.headers.remove('Authorization');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+pm.variables.get('payTokenA')});"
             ]
           }
         },
@@ -405,10 +427,6 @@
             "value": "{{publishableKey}}"
           },
           {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
-          },
-          {
             "key": "Content-Type",
             "value": "application/json"
           }
@@ -431,7 +449,8 @@
             "type": "text/javascript",
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "pm.request.headers.remove('Authorization');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+pm.variables.get('payTokenA')});"
             ]
           }
         },
@@ -461,10 +480,6 @@
             "value": "{{publishableKey}}"
           },
           {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
-          },
-          {
             "key": "Content-Type",
             "value": "application/json"
           }
@@ -487,7 +502,8 @@
             "type": "text/javascript",
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "pm.request.headers.remove('Authorization');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+pm.variables.get('payTokenA')});"
             ]
           }
         },
@@ -517,10 +533,6 @@
             "value": "{{publishableKey}}"
           },
           {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
-          },
-          {
             "key": "Content-Type",
             "value": "application/json"
           }
@@ -543,7 +555,8 @@
             "type": "text/javascript",
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "pm.request.headers.remove('Authorization');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+pm.variables.get('payTokenA')});"
             ]
           }
         },
@@ -573,10 +586,6 @@
             "value": "{{publishableKey}}"
           },
           {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
-          },
-          {
             "key": "Content-Type",
             "value": "application/json"
           }
@@ -599,7 +608,8 @@
             "type": "text/javascript",
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "pm.request.headers.remove('Authorization');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+pm.variables.get('payTokenA')});"
             ]
           }
         },
@@ -629,10 +639,6 @@
             "value": "{{publishableKey}}"
           },
           {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
-          },
-          {
             "key": "Content-Type",
             "value": "application/json"
           }
@@ -655,7 +661,8 @@
             "type": "text/javascript",
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "pm.request.headers.remove('Authorization');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+pm.variables.get('payTokenA')});"
             ]
           }
         },
@@ -685,10 +692,6 @@
             "value": "{{publishableKey}}"
           },
           {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
-          },
-          {
             "key": "Content-Type",
             "value": "application/json"
           }
@@ -711,7 +714,8 @@
             "type": "text/javascript",
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "pm.request.headers.remove('Authorization');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+pm.variables.get('payTokenA')});"
             ]
           }
         },
@@ -741,10 +745,6 @@
             "value": "{{publishableKey}}"
           },
           {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
-          },
-          {
             "key": "Content-Type",
             "value": "application/json"
           }
@@ -767,7 +767,8 @@
             "type": "text/javascript",
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "pm.request.headers.remove('Authorization');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+pm.variables.get('payTokenA')});"
             ]
           }
         },
@@ -797,10 +798,6 @@
             "value": "{{publishableKey}}"
           },
           {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
-          },
-          {
             "key": "Content-Type",
             "value": "application/json"
           }
@@ -823,7 +820,8 @@
             "type": "text/javascript",
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "pm.request.headers.remove('Authorization');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+pm.variables.get('payTokenA')});"
             ]
           }
         },
@@ -854,10 +852,6 @@
             "value": "{{publishableKey}}"
           },
           {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
-          },
-          {
             "key": "Content-Type",
             "value": "application/json"
           }
@@ -881,7 +875,8 @@
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
               "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
-              "const p=JSON.parse(pm.variables.replaceIn(\"{\\\"target_institute_id\\\":\\\"{{ownerAInstituteId}}\\\",\\\"target_student_id\\\":\\\"{{p3S1}}\\\",\\\"target_class_id\\\":\\\"{{p3C1}}\\\",\\\"month_start\\\":\\\"{{payMonth}}\\\",\\\"schedule_confirmed\\\":true}\"));p.confirmed_preview=JSON.parse(pm.variables.get(\"p3Q1\"));pm.variables.set(\"p3GenBody\",JSON.stringify(p));"
+              "const p=JSON.parse(pm.variables.replaceIn(\"{\\\"target_institute_id\\\":\\\"{{ownerAInstituteId}}\\\",\\\"target_student_id\\\":\\\"{{p3S1}}\\\",\\\"target_class_id\\\":\\\"{{p3C1}}\\\",\\\"month_start\\\":\\\"{{payMonth}}\\\",\\\"schedule_confirmed\\\":true}\"));p.confirmed_preview=JSON.parse(pm.variables.get(\"p3Q1\"));pm.variables.set(\"p3GenBody\",JSON.stringify(p));",
+              "pm.request.headers.remove('Authorization');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+pm.variables.get('payTokenA')});"
             ]
           }
         },
@@ -913,10 +908,6 @@
           {
             "key": "Content-Type",
             "value": "application/json"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
           }
         ],
         "url": "{{baseUrl}}/rest/v1/rpc/get_class_card_history",
@@ -937,7 +928,8 @@
             "type": "text/javascript",
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "pm.request.headers.remove('Authorization');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+pm.variables.get('payTokenA')});"
             ]
           }
         },
@@ -969,10 +961,6 @@
           {
             "key": "Content-Type",
             "value": "application/json"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
           }
         ],
         "url": "{{baseUrl}}/rest/v1/rpc/issue_class_card",
@@ -993,7 +981,8 @@
             "type": "text/javascript",
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "pm.request.headers.remove('Authorization');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+pm.variables.get('payTokenA')});"
             ]
           }
         },
@@ -1023,10 +1012,6 @@
             "value": "{{publishableKey}}"
           },
           {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
-          },
-          {
             "key": "Content-Type",
             "value": "application/json"
           }
@@ -1050,7 +1035,8 @@
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
               "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
-              "const p=JSON.parse(pm.variables.replaceIn(\"{\\\"target_institute_id\\\":\\\"{{ownerAInstituteId}}\\\",\\\"target_student_id\\\":\\\"{{p3S1}}\\\",\\\"obligation_ids\\\":[\\\"{{p3O1}}\\\"],\\\"request_id\\\":\\\"{{p3Key1}}\\\",\\\"payment_reference\\\":\\\"Synthetic CARD-03.3 {{payCode}}\\\"}\"));p.confirmed_amount=Number(pm.variables.get(\"p3Amt1\"));pm.variables.set(\"p3CashBody\",JSON.stringify(p));"
+              "const p=JSON.parse(pm.variables.replaceIn(\"{\\\"target_institute_id\\\":\\\"{{ownerAInstituteId}}\\\",\\\"target_student_id\\\":\\\"{{p3S1}}\\\",\\\"obligation_ids\\\":[\\\"{{p3O1}}\\\"],\\\"request_id\\\":\\\"{{p3Key1}}\\\",\\\"payment_reference\\\":\\\"Synthetic CARD-03.3 {{payCode}}\\\"}\"));p.confirmed_amount=Number(pm.variables.get(\"p3Amt1\"));pm.variables.set(\"p3CashBody\",JSON.stringify(p));",
+              "pm.request.headers.remove('Authorization');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+pm.variables.get('payTokenA')});"
             ]
           }
         },
@@ -1083,10 +1069,6 @@
           {
             "key": "Content-Type",
             "value": "application/json"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
           }
         ],
         "url": "{{baseUrl}}/rest/v1/rpc/issue_class_card",
@@ -1107,7 +1089,8 @@
             "type": "text/javascript",
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "pm.request.headers.remove('Authorization');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+pm.variables.get('payTokenA')});"
             ]
           }
         },
@@ -1118,8 +1101,63 @@
             "exec": [
               "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);throw new Error(label);}}",
               "let b;try{b=pm.response.json()}catch(e){b=null}const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const cents=x=>Math.round(Number(x)*100);const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;const noToken=x=>!JSON.stringify(x).includes('\"token_digest\"')&&!JSON.stringify(x).includes('\"qr_token\"');",
-              "ok(pm.response.code===200&&b.status===\"CREATED\"&&b.card_status===\"ACTIVE\"&&b.version===1&&uuid.test(b.card_id)&&b.obligation_id===get(\"p3O1\")&&b.student_id===get(\"p3S1\")&&b.class_id===get(\"p3C1\")&&b.student_code===get(\"payCode\")+\"-S1\"&&b.student_name===\"Synthetic \"+get(\"payCode\")+\" student 1\"&&b.class_name===\"Synthetic \"+get(\"payCode\")+\" class 1\"&&Array.isArray(b.teacher_names)&&b.teacher_names.length===0&&Date.parse(b.payment_completion_at)===Date.parse(get(\"cardPaymentAt\"))&&b.payment_completion_date===get(\"payToday\")&&b.period_start===get(\"payMonth\")&&b.period_end===get(\"payNext\")&&typeof b.qr_token===\"string\"&&/^[0-9a-f]{64}$/.test(b.qr_token)&&!Object.hasOwn(b,\"token_digest\"),\"Paid card version one and one-time opaque token\");put(\"cardV1\",b.card_id);",
-              "put(\"scanOld\",b.qr_token);"
+              "ok(pm.response.code===200&&[\"CREATED\",\"EXISTING\"].includes(b.status)&&b.card_status===\"ACTIVE\"&&b.version===1&&uuid.test(b.card_id)&&b.obligation_id===get(\"p3O1\")&&b.student_id===get(\"p3S1\")&&b.class_id===get(\"p3C1\")&&b.student_code===get(\"payCode\")+\"-S1\"&&b.student_name===\"Synthetic \"+get(\"payCode\")+\" student 1\"&&b.class_name===\"Synthetic \"+get(\"payCode\")+\" class 1\"&&Array.isArray(b.teacher_names)&&b.teacher_names.length===0&&Date.parse(b.payment_completion_at)===Date.parse(get(\"cardPaymentAt\"))&&b.payment_completion_date===get(\"payToday\")&&b.period_start===get(\"payMonth\")&&b.period_end===get(\"payNext\")&&((b.status===\"CREATED\"&&typeof b.qr_token===\"string\"&&/^[0-9a-f]{64}$/.test(b.qr_token))||(b.status===\"EXISTING\"&&b.qr_token===null))&&!Object.hasOwn(b,\"token_digest\"),\"Paid card version one, explicit or automatic\");put(\"cardV1\",b.card_id);",
+              "if(b.qr_token)put(\"scanOld\",b.qr_token);else pm.variables.unset(\"scanOld\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Recover automatically issued QR token",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/recover_class_card_token",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\",\n  \"target_card_id\": \"{{cardV1}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get('payReady')!=='YES'){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error('Run the full ordered collection after preflight');}",
+              "if(new Date(Date.now()+19800000).toISOString().slice(0,10)!==pm.variables.get('payToday')){pm.variables.set('payReady','NO');pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error('Run crossed local midnight');}",
+              "if(pm.variables.get('scanOld')){pm.execution.skipRequest();}",
+              "pm.request.headers.remove('Authorization');",
+              "pm.request.headers.upsert({key:'Authorization',value:'Bearer '+pm.variables.get('payTokenA')});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set('payReady','NO');pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);",
+              "const b=pm.response.json();ok(pm.response.code===200&&b.status==='RECOVERED'&&b.card_id===get('cardV1')&&/^[0-9a-f]{64}$/.test(b.qr_token),'Recover same active QR token');put('scanOld',b.qr_token);"
             ]
           }
         }
@@ -1140,10 +1178,6 @@
           {
             "key": "Content-Type",
             "value": "application/json"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
           }
         ],
         "url": "{{baseUrl}}/rest/v1/rpc/validate_class_card",
@@ -1164,7 +1198,8 @@
             "type": "text/javascript",
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "pm.request.headers.remove('Authorization');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+pm.variables.get('payTokenA')});"
             ]
           }
         },
@@ -1196,10 +1231,6 @@
           {
             "key": "Content-Type",
             "value": "application/json"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
           }
         ],
         "url": "{{baseUrl}}/rest/v1/rpc/validate_class_card",
@@ -1220,7 +1251,8 @@
             "type": "text/javascript",
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "pm.request.headers.remove('Authorization');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+pm.variables.get('payTokenA')});"
             ]
           }
         },
@@ -1252,10 +1284,6 @@
           {
             "key": "Content-Type",
             "value": "application/json"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
           }
         ],
         "url": "{{baseUrl}}/rest/v1/rpc/validate_class_card",
@@ -1276,7 +1304,8 @@
             "type": "text/javascript",
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "pm.request.headers.remove('Authorization');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+pm.variables.get('payTokenA')});"
             ]
           }
         },
@@ -1308,10 +1337,6 @@
           {
             "key": "Content-Type",
             "value": "application/json"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenS}}"
           }
         ],
         "url": "{{baseUrl}}/rest/v1/rpc/validate_class_card",
@@ -1332,7 +1357,8 @@
             "type": "text/javascript",
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "pm.request.headers.remove('Authorization');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+pm.variables.get('payTokenS')});"
             ]
           }
         },
@@ -1364,10 +1390,6 @@
           {
             "key": "Content-Type",
             "value": "application/json"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
           }
         ],
         "url": "{{baseUrl}}/rest/v1/rpc/validate_class_card",
@@ -1388,7 +1410,8 @@
             "type": "text/javascript",
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "pm.request.headers.remove('Authorization');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+pm.variables.get('payTokenA')});"
             ]
           }
         },
@@ -1420,10 +1443,6 @@
           {
             "key": "Content-Type",
             "value": "application/json"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
           }
         ],
         "url": "{{baseUrl}}/rest/v1/rpc/validate_class_card",
@@ -1444,7 +1463,8 @@
             "type": "text/javascript",
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "pm.request.headers.remove('Authorization');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+pm.variables.get('payTokenA')});"
             ]
           }
         },
@@ -1476,10 +1496,6 @@
           {
             "key": "Content-Type",
             "value": "application/json"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
           }
         ],
         "url": "{{baseUrl}}/rest/v1/rpc/validate_class_card",
@@ -1500,7 +1516,8 @@
             "type": "text/javascript",
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "pm.request.headers.remove('Authorization');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+pm.variables.get('payTokenA')});"
             ]
           }
         },
@@ -1532,10 +1549,6 @@
           {
             "key": "Content-Type",
             "value": "application/json"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
           }
         ],
         "url": "{{baseUrl}}/rest/v1/rpc/validate_class_card",
@@ -1556,7 +1569,8 @@
             "type": "text/javascript",
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "pm.request.headers.remove('Authorization');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+pm.variables.get('payTokenA')});"
             ]
           }
         },
@@ -1588,10 +1602,6 @@
           {
             "key": "Content-Type",
             "value": "application/json"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenB}}"
           }
         ],
         "url": "{{baseUrl}}/rest/v1/rpc/validate_class_card",
@@ -1612,7 +1622,8 @@
             "type": "text/javascript",
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "pm.request.headers.remove('Authorization');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+pm.variables.get('payTokenB')});"
             ]
           }
         },
@@ -1749,10 +1760,6 @@
           {
             "key": "Content-Type",
             "value": "application/json"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
           }
         ],
         "url": "{{baseUrl}}/rest/v1/rpc/class_operation",
@@ -1773,7 +1780,8 @@
             "type": "text/javascript",
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "pm.request.headers.remove('Authorization');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+pm.variables.get('payTokenA')});"
             ]
           }
         },
@@ -1805,10 +1813,6 @@
           {
             "key": "Content-Type",
             "value": "application/json"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
           }
         ],
         "url": "{{baseUrl}}/rest/v1/rpc/class_operation",
@@ -1829,7 +1833,8 @@
             "type": "text/javascript",
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "pm.request.headers.remove('Authorization');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+pm.variables.get('payTokenA')});"
             ]
           }
         },
@@ -1861,10 +1866,6 @@
           {
             "key": "Content-Type",
             "value": "application/json"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
           }
         ],
         "url": "{{baseUrl}}/rest/v1/rpc/validate_class_card",
@@ -1885,7 +1886,8 @@
             "type": "text/javascript",
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "pm.request.headers.remove('Authorization');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+pm.variables.get('payTokenA')});"
             ]
           }
         },
@@ -1917,10 +1919,6 @@
           {
             "key": "Content-Type",
             "value": "application/json"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
           }
         ],
         "url": "{{baseUrl}}/rest/v1/rpc/validate_class_card",
@@ -1941,7 +1939,8 @@
             "type": "text/javascript",
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "pm.request.headers.remove('Authorization');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+pm.variables.get('payTokenA')});"
             ]
           }
         },
@@ -1973,10 +1972,6 @@
           {
             "key": "Content-Type",
             "value": "application/json"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenB}}"
           }
         ],
         "url": "{{baseUrl}}/rest/v1/rpc/class_operation",
@@ -1997,7 +1992,8 @@
             "type": "text/javascript",
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "pm.request.headers.remove('Authorization');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+pm.variables.get('payTokenB')});"
             ]
           }
         },
@@ -2029,10 +2025,6 @@
           {
             "key": "Content-Type",
             "value": "application/json"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenB}}"
           }
         ],
         "url": "{{baseUrl}}/rest/v1/rpc/class_operation",
@@ -2053,7 +2045,8 @@
             "type": "text/javascript",
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "pm.request.headers.remove('Authorization');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+pm.variables.get('payTokenB')});"
             ]
           }
         },
@@ -2085,10 +2078,6 @@
           {
             "key": "Content-Type",
             "value": "application/json"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenB}}"
           }
         ],
         "url": "{{baseUrl}}/rest/v1/rpc/validate_class_card",
@@ -2109,7 +2098,8 @@
             "type": "text/javascript",
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "pm.request.headers.remove('Authorization');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+pm.variables.get('payTokenB')});"
             ]
           }
         },
@@ -2141,10 +2131,6 @@
           {
             "key": "Content-Type",
             "value": "application/json"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
           }
         ],
         "url": "{{baseUrl}}/rest/v1/rpc/validate_class_card",
@@ -2165,7 +2151,8 @@
             "type": "text/javascript",
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "pm.request.headers.remove('Authorization');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+pm.variables.get('payTokenA')});"
             ]
           }
         },
@@ -2197,10 +2184,6 @@
           {
             "key": "Content-Type",
             "value": "application/json"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
           }
         ],
         "url": "{{baseUrl}}/rest/v1/rpc/class_operation",
@@ -2221,7 +2204,8 @@
             "type": "text/javascript",
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "pm.request.headers.remove('Authorization');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+pm.variables.get('payTokenA')});"
             ]
           }
         },
@@ -2253,10 +2237,6 @@
           {
             "key": "Content-Type",
             "value": "application/json"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
           }
         ],
         "url": "{{baseUrl}}/rest/v1/rpc/validate_class_card",
@@ -2277,7 +2257,8 @@
             "type": "text/javascript",
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "pm.request.headers.remove('Authorization');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+pm.variables.get('payTokenA')});"
             ]
           }
         },
@@ -2309,10 +2290,6 @@
           {
             "key": "Content-Type",
             "value": "application/json"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
           }
         ],
         "url": "{{baseUrl}}/rest/v1/rpc/validate_class_card",
@@ -2333,7 +2310,8 @@
             "type": "text/javascript",
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "pm.request.headers.remove('Authorization');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+pm.variables.get('payTokenA')});"
             ]
           }
         },
@@ -2365,10 +2343,6 @@
           {
             "key": "Content-Type",
             "value": "application/json"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
           }
         ],
         "url": "{{baseUrl}}/rest/v1/rpc/change_class_card",
@@ -2389,7 +2363,8 @@
             "type": "text/javascript",
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "pm.request.headers.remove('Authorization');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+pm.variables.get('payTokenA')});"
             ]
           }
         },
@@ -2422,10 +2397,6 @@
           {
             "key": "Content-Type",
             "value": "application/json"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
           }
         ],
         "url": "{{baseUrl}}/rest/v1/rpc/validate_class_card",
@@ -2446,7 +2417,8 @@
             "type": "text/javascript",
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "pm.request.headers.remove('Authorization');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+pm.variables.get('payTokenA')});"
             ]
           }
         },
@@ -2478,10 +2450,6 @@
           {
             "key": "Content-Type",
             "value": "application/json"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
           }
         ],
         "url": "{{baseUrl}}/rest/v1/rpc/validate_class_card",
@@ -2502,7 +2470,8 @@
             "type": "text/javascript",
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "pm.request.headers.remove('Authorization');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+pm.variables.get('payTokenA')});"
             ]
           }
         },
@@ -2534,10 +2503,6 @@
           {
             "key": "Content-Type",
             "value": "application/json"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
           }
         ],
         "url": "{{baseUrl}}/rest/v1/rpc/change_class_card",
@@ -2558,7 +2523,8 @@
             "type": "text/javascript",
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "pm.request.headers.remove('Authorization');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+pm.variables.get('payTokenA')});"
             ]
           }
         },
@@ -2588,10 +2554,6 @@
             "value": "{{publishableKey}}"
           },
           {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
-          },
-          {
             "key": "Content-Type",
             "value": "application/json"
           }
@@ -2614,7 +2576,8 @@
             "type": "text/javascript",
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "pm.request.headers.remove('Authorization');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+pm.variables.get('payTokenA')});"
             ]
           }
         },
@@ -2646,10 +2609,6 @@
           {
             "key": "Content-Type",
             "value": "application/json"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
           }
         ],
         "url": "{{baseUrl}}/rest/v1/rpc/validate_class_card",
@@ -2670,7 +2629,8 @@
             "type": "text/javascript",
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "pm.request.headers.remove('Authorization');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+pm.variables.get('payTokenA')});"
             ]
           }
         },
@@ -2700,10 +2660,6 @@
             "value": "{{publishableKey}}"
           },
           {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
-          },
-          {
             "key": "Content-Type",
             "value": "application/json"
           }
@@ -2726,7 +2682,8 @@
             "type": "text/javascript",
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "pm.request.headers.remove('Authorization');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+pm.variables.get('payTokenA')});"
             ]
           }
         },
@@ -2758,10 +2715,6 @@
           {
             "key": "Content-Type",
             "value": "application/json"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
           }
         ],
         "url": "{{baseUrl}}/rest/v1/rpc/validate_class_card",
@@ -2782,7 +2735,8 @@
             "type": "text/javascript",
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "pm.request.headers.remove('Authorization');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+pm.variables.get('payTokenA')});"
             ]
           }
         },
@@ -2814,10 +2768,6 @@
           {
             "key": "Content-Type",
             "value": "application/json"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
           }
         ],
         "url": "{{baseUrl}}/rest/v1/rpc/change_class_card",
@@ -2838,7 +2788,8 @@
             "type": "text/javascript",
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "pm.request.headers.remove('Authorization');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+pm.variables.get('payTokenA')});"
             ]
           }
         },
@@ -2870,10 +2821,6 @@
           {
             "key": "Content-Type",
             "value": "application/json"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
           }
         ],
         "url": "{{baseUrl}}/rest/v1/rpc/validate_class_card",
@@ -2894,7 +2841,8 @@
             "type": "text/javascript",
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "pm.request.headers.remove('Authorization');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+pm.variables.get('payTokenA')});"
             ]
           }
         },
@@ -2924,10 +2872,6 @@
             "value": "{{publishableKey}}"
           },
           {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
-          },
-          {
             "key": "Content-Type",
             "value": "application/json"
           }
@@ -2950,7 +2894,8 @@
             "type": "text/javascript",
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "pm.request.headers.remove('Authorization');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+pm.variables.get('payTokenA')});"
             ]
           }
         },
@@ -2982,10 +2927,6 @@
           {
             "key": "Content-Type",
             "value": "application/json"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
           }
         ],
         "url": "{{baseUrl}}/rest/v1/rpc/class_operation",
@@ -3006,7 +2947,8 @@
             "type": "text/javascript",
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "pm.request.headers.remove('Authorization');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+pm.variables.get('payTokenA')});"
             ]
           }
         },
@@ -3038,10 +2980,6 @@
           {
             "key": "Content-Type",
             "value": "application/json"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
           }
         ],
         "url": "{{baseUrl}}/rest/v1/rpc/validate_class_card",
@@ -3062,7 +3000,8 @@
             "type": "text/javascript",
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "pm.request.headers.remove('Authorization');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+pm.variables.get('payTokenA')});"
             ]
           }
         },
@@ -3094,10 +3033,6 @@
           {
             "key": "Content-Type",
             "value": "application/json"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
           }
         ],
         "url": "{{baseUrl}}/rest/v1/rpc/class_operation",
@@ -3118,7 +3053,8 @@
             "type": "text/javascript",
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "pm.request.headers.remove('Authorization');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+pm.variables.get('payTokenA')});"
             ]
           }
         },
@@ -3148,10 +3084,6 @@
             "value": "{{publishableKey}}"
           },
           {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
-          },
-          {
             "key": "Content-Type",
             "value": "application/json"
           }
@@ -3174,7 +3106,8 @@
             "type": "text/javascript",
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "pm.request.headers.remove('Authorization');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+pm.variables.get('payTokenA')});"
             ]
           }
         },
@@ -3206,10 +3139,6 @@
           {
             "key": "Content-Type",
             "value": "application/json"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
           }
         ],
         "url": "{{baseUrl}}/rest/v1/rpc/class_operation",
@@ -3230,7 +3159,8 @@
             "type": "text/javascript",
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "pm.request.headers.remove('Authorization');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+pm.variables.get('payTokenA')});"
             ]
           }
         },
@@ -3262,10 +3192,6 @@
           {
             "key": "Content-Type",
             "value": "application/json"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
           }
         ],
         "url": "{{baseUrl}}/rest/v1/rpc/class_operation",
@@ -3286,7 +3212,8 @@
             "type": "text/javascript",
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "pm.request.headers.remove('Authorization');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+pm.variables.get('payTokenA')});"
             ]
           }
         },
@@ -3318,10 +3245,6 @@
           {
             "key": "Content-Type",
             "value": "application/json"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenB}}"
           }
         ],
         "url": "{{baseUrl}}/rest/v1/rpc/class_operation",
@@ -3342,7 +3265,8 @@
             "type": "text/javascript",
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "pm.request.headers.remove('Authorization');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+pm.variables.get('payTokenB')});"
             ]
           }
         },
@@ -3374,10 +3298,6 @@
           {
             "key": "Content-Type",
             "value": "application/json"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenB}}"
           }
         ],
         "url": "{{baseUrl}}/rest/v1/rpc/class_operation",
@@ -3398,7 +3318,8 @@
             "type": "text/javascript",
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "pm.request.headers.remove('Authorization');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+pm.variables.get('payTokenB')});"
             ]
           }
         },
@@ -3430,10 +3351,6 @@
           {
             "key": "Content-Type",
             "value": "application/json"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
           }
         ],
         "url": "{{baseUrl}}/rest/v1/rpc/get_class_card_history",
@@ -3454,7 +3371,8 @@
             "type": "text/javascript",
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "pm.request.headers.remove('Authorization');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+pm.variables.get('payTokenA')});"
             ]
           }
         },
@@ -3486,10 +3404,6 @@
           {
             "key": "Content-Type",
             "value": "application/json"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{payTokenA}}"
           }
         ],
         "url": "{{baseUrl}}/rest/v1/rpc/get_payment_details",
@@ -3510,7 +3424,8 @@
             "type": "text/javascript",
             "exec": [
               "if(pm.variables.get(\"payReady\")!==\"YES\"){[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
-              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}"
+              "const local=new Date(Date.now()+19800000).toISOString().slice(0,10);if(local!==pm.variables.get(\"payToday\")){pm.variables.set(\"payReady\",\"NO\");[\"scanOld\",\"scanNew\"].forEach(k=>pm.variables.unset(k));pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run crossed institute-local midnight; stop and inspect fixtures\");}",
+              "pm.request.headers.remove('Authorization');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+pm.variables.get('payTokenA')});"
             ]
           }
         },
