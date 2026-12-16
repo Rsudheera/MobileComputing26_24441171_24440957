@@ -9,7 +9,7 @@ begin
  select i.timezone,i.name,i.institute_code into tz,nm,ic from public.institutes i where i.id=target_institute_id;
  stamp:=clock_timestamp(); today:=(stamp at time zone tz)::date;
  if report_kind is null or report_kind not in ('COLLECTIONS','BALANCES','ATTENDANCE') or range_kind is null or range_kind not in ('WEEK','MONTH','CUSTOM')
- or for_export is null or page_size is null or page_size<1 or page_size>case when for_export then 500 else 100 end or page_offset is null or page_offset<0 or page_offset>1000000 or (for_export and page_offset<>0) then raise exception 'Invalid report parameters' using errcode='22023',detail='INVALID_REPORT_FILTER'; end if;
+ or for_export is null or page_size is null or page_size<1 or page_size>(case when for_export then 500 else 100 end) or page_offset is null or page_offset<0 or page_offset>1000000 or (for_export and page_offset<>0) then raise exception 'Invalid report parameters' using errcode='22023',detail='INVALID_REPORT_FILTER'; end if;
  if range_kind='CUSTOM' then
  if coalesce(from_date,'') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' or coalesce(to_date_exclusive,'') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' then raise exception 'Date bounds required' using errcode='22023'; end if;
  d1:=from_date::date; d2:=to_date_exclusive::date;

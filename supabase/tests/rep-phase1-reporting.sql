@@ -8,6 +8,12 @@ begin
  select count(*) into audits from public.audit_events;
  perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
  perform set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-000000000001","role":"authenticated","session_id":"00000000-0000-0000-0000-000000000002","is_anonymous":false}',true);
+ -- Exercise the corrected upper bound and reject invalid page sizes before reading rows.
+ begin perform public.preview_institute_report(i,'COLLECTIONS',page_size=>101); raise exception 'Oversized preview accepted'; exception when invalid_parameter_value then null; end;
+ begin perform public.preview_institute_report(i,'COLLECTIONS',page_size=>0); raise exception 'Zero page size accepted'; exception when invalid_parameter_value then null; end;
+ begin perform public.preview_institute_report(i,'COLLECTIONS',page_offset=>-1); raise exception 'Negative page offset accepted'; exception when invalid_parameter_value then null; end;
+ q:=public.preview_institute_report(i,'COLLECTIONS',page_size=>100);
+ if q->>'report_kind' is distinct from 'COLLECTIONS' then raise exception 'Maximum allowed page size rejected'; end if;
  p:=public.preview_institute_report(i,'COLLECTIONS','CUSTOM',(today-90)::text,(today+1)::text,page_size=>1);
  if p->'summary'->>'collected_lkr' is distinct from '6000.00' or p->'summary'->>'transaction_count' is distinct from '3' or p->>'row_count' is distinct from '3' or p->'has_more' is distinct from 'true'::jsonb then raise exception 'Collection reconciliation failed: %',p->'summary'; end if;
  q:=public.preview_institute_report(i,'COLLECTIONS','CUSTOM',(today-90)::text,(today+1)::text,page_offset=>1,page_size=>2);
