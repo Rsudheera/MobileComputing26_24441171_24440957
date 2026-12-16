@@ -167,7 +167,7 @@ class _InstituteShellState extends State<InstituteShell> {
     if (_selected == InstituteDestination.payments && _obligationSource != null &&
         institute.hasPermission('PAYMENT_RECORD')) {
       return FeeObligationScreen(key: ValueKey('payments-${institute.id}'),
-        source: _obligationSource!,instituteId: institute.id,timezone: institute.timezone);
+        source: _obligationSource,instituteId: institute.id,timezone: institute.timezone);
     }
     if (_selected == InstituteDestination.classes && widget.classSource != null) {
       return ClassScreen(key: ValueKey(institute.id), source: widget.classSource!,
