@@ -37,7 +37,7 @@ class _CashPaymentPanelState extends State<CashPaymentPanel>{
       _restore();
     }else if(old.studentId!=widget.studentId||
       old.obligationIds.join('|')!=widget.obligationIds.join('|')){
-      _epoch++;
+      if(!_loading){_epoch++;}
       _quote=null;_notFound=false;
       if(mounted){setState((){});}
     }
@@ -82,7 +82,7 @@ class _CashPaymentPanelState extends State<CashPaymentPanel>{
       if(!mounted||epoch!=_epoch){return;}
       setState(()=>_quote=quote);
     }catch(e){
-      if(mounted&&epoch==_epoch){setState(()=>_message=cashPaymentError(e));}
+      if(mounted&&epoch==_epoch){setState(()=>_message='Unable to preview cash selection. Refresh balances before confirming.');}
     }finally{
       if(mounted&&epoch==_epoch){setState(()=>_busy=false);}
     }
@@ -104,7 +104,9 @@ class _CashPaymentPanelState extends State<CashPaymentPanel>{
       'Exact total: LKR ${centsString(quote.totalCents)}\n'
       'Obligations: ${selected.length}.\n'
       'This records a financial transaction online. Do not press again after a timeout.');
-    if(!mounted||accepted!=true||_intent!=null){return;}
+    if(!mounted||accepted!=true||_intent!=null||
+      widget.studentId!=quote.studentId||
+      sortedCashIds(widget.obligationIds).join('|')!=selected.join('|')){return;}
     final intent=CashIntent(accountId:widget.accountId,instituteId:widget.instituteId,
       collectorId:widget.collectorId,studentId:quote.studentId,obligationIds:selected,
       requestId:const Uuid().v4(),amountCents:quote.totalCents,
@@ -125,6 +127,7 @@ class _CashPaymentPanelState extends State<CashPaymentPanel>{
     }
   }
   Future<void> _submit(CashIntent intent)async{
+    _notFound=false;
     // Durable BEFORE network; status change failure prevents submission.
     final submitted=intent.copy(status:CashIntentStatus.submitted);
     await widget.store.write(submitted);
@@ -137,7 +140,8 @@ class _CashPaymentPanelState extends State<CashPaymentPanel>{
       final unknown=submitted.copy(status:CashIntentStatus.unknown);
       try{await widget.store.write(unknown);}
       catch(_){/* Original durable submitted intent remains protected. */}
-      if(mounted){
+      if(mounted&&widget.accountId==intent.accountId&&
+          widget.instituteId==intent.instituteId&&widget.collectorId==intent.collectorId){
         setState((){
           _intent=unknown;
           _message=cashPaymentError(e);
@@ -152,7 +156,8 @@ class _CashPaymentPanelState extends State<CashPaymentPanel>{
     final confirmed=intent.copy(status:CashIntentStatus.confirmed,
       receiptNumber:receipt.receiptNumber);
     await widget.store.write(confirmed);
-    if(!mounted){return;}
+    if(!mounted||widget.accountId!=intent.accountId||
+        widget.instituteId!=intent.instituteId||widget.collectorId!=intent.collectorId){return;}
     setState((){
       _intent=confirmed;
       _receipt=receipt;
