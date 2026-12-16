@@ -89,3 +89,5 @@ jobs:
           node-version: '22'
       - name: Test QR card rendering and authorization
         run: node --test supabase/functions/class-card/card.test.mjs
+      - name: Validate CARD and affected Postman collection JSON and scripts
+        run: node scripts/check-card-postman.mjs
