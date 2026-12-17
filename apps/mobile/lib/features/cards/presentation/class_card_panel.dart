@@ -25,11 +25,11 @@ class _ClassCardPanelState extends State<ClassCardPanel>{
   Future<void> _load({bool more=false,bool keepMessage=false})async{
     if(more&&(_busy||!_hasMore))return;
     final epoch=more?_epoch:++_epoch;
-    if(mounted)setState((){
+    if(mounted){setState((){
       _loading=true;
       if(!keepMessage){_message=null;}
       if(!more){_cards.clear();_beforeVersion=null;_hasMore=false;}
-    });
+    });}
     try{
       final result=await widget.source.history(widget.instituteId,widget.obligationId,
         beforeVersion:more?_beforeVersion:null);
@@ -56,7 +56,7 @@ class _ClassCardPanelState extends State<ClassCardPanel>{
     if(!await _confirm('Issue class card?',
       'Only eligible fully settled fee obligations can receive a card. '
       'Existing cards may already have been automatically issued. '
-      'This action does not record another payment.'))return;
+      'This action does not record another payment.')){return;}
     if(!mounted)return;
     final epoch=_epoch;
     final institute=widget.instituteId,obligation=widget.obligationId;
@@ -83,7 +83,7 @@ class _ClassCardPanelState extends State<ClassCardPanel>{
     if(reason==null||!mounted)return;
     if(!await _confirm('Confirm $operation?',
       'Card v${card.version} will be ${operation=='REPLACE'?'invalidated and replaced':'revoked permanently'}. '
-      'Reason: $reason. This action does not reverse a payment.'))return;
+      'Reason: $reason. This action does not reverse a payment.')){return;}
     if(!mounted)return;
     final epoch=_epoch;
     final institute=widget.instituteId;
@@ -131,5 +131,5 @@ class _ClassCardPanelState extends State<ClassCardPanel>{
         ),
         if(_hasMore)TextButton(onPressed:_loading||_busy?null:()=>_load(more:true),
           child:const Text('Older card versions')),
-      ]))));
+      ])));
 }
