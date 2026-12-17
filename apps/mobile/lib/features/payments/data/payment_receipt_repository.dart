@@ -68,12 +68,12 @@ class PaymentReceiptRepository implements PaymentReceiptSource{
     }
     final ct=(response.headers['content-type']??'').toLowerCase();
     final expected=format=='pdf'?'application/pdf':'text/html';
-    if(!ct.startsWith(expected))throw const ReceiptDocumentException('Unexpected receipt content type.');
+    if(!ct.startsWith(expected)){throw const ReceiptDocumentException('Unexpected receipt content type.');}
     final filename=safeReceiptFilename(response.headers['content-disposition'],format);
-    if(filename==null)throw const ReceiptDocumentException('Unsafe receipt attachment name.');
+    if(filename==null){throw const ReceiptDocumentException('Unsafe receipt attachment name.');}
     final bytes=Uint8List.fromList(response.bodyBytes);
-    if(format=='pdf')validatePdfBytes(bytes);
-    else if(bytes.isEmpty)throw const ReceiptDocumentException('Empty HTML receipt.');
+    if(format=='pdf'){validatePdfBytes(bytes);}
+    else if(bytes.isEmpty){throw const ReceiptDocumentException('Empty HTML receipt.');}
     return ReceiptDownload(bytes,filename,format);
   }
 }

@@ -1,3 +1,6 @@
+import 'package:htmltopdfwidgets/htmltopdfwidgets.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
@@ -126,10 +129,10 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen>{
         if(_message!=null)Text(_message!),
         FutureBuilder<PaymentHistoryPage>(future:_future,builder:(context,snapshot){
           if(snapshot.connectionState!=ConnectionState.done)return const Center(child:CircularProgressIndicator());
-          if(snapshot.hasError||!snapshot.hasData)return Column(children:[
+          if(snapshot.hasError||!snapshot.hasData){return Column(children:[
             Text(paymentHistoryError(snapshot.error??StateError('Unknown'))),
             TextButton(onPressed:_refresh,child:const Text('Retry')),
-          ]);
+          ]);}
           final page=snapshot.requireData;
           return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
             Text('${page.count} transaction(s) · LKR ${page.total} collected'),
@@ -181,7 +184,11 @@ class _PaymentReceiptPanelState extends State<PaymentReceiptPanel>{
       var filename=result.filename;
       if(html){
         // The backend supplies escaped script-free HTML. Render through system fonts.
-        bytes=await Printing.convertHtml(html:utf8.decode(bytes));
+        final pdf=pw.Document();
+        final widgets=await HTMLToPdf().convert(utf8.decode(bytes));
+        pdf.addPage(pw.MultiPage(pageFormat:PdfPageFormat.a4,
+          build:(context)=>widgets));
+        bytes=await pdf.save();
         validatePdfBytes(bytes);
         filename='${filename.substring(0,filename.length-5)}.pdf';
       }
@@ -201,9 +208,9 @@ class _PaymentReceiptPanelState extends State<PaymentReceiptPanel>{
         }
       }
     }on ReceiptDocumentException catch(e){
-      if(mounted&&widget.isCurrent())setState((){
-        _htmlFallback=e.htmlFallback;_message=e.message;
-      });
+      if(mounted&&widget.isCurrent()){
+        setState((){_htmlFallback=e.htmlFallback;_message=e.message;});
+      }
     }catch(_){
       if(mounted&&widget.isCurrent())setState(()=>
         _message='Receipt unavailable. Retry receipt download only; do not record another payment.');
@@ -222,10 +229,10 @@ class _PaymentReceiptPanelState extends State<PaymentReceiptPanel>{
         ]),
         FutureBuilder<PaymentDetails>(future:widget.detailsFuture,builder:(context,snapshot){
           if(snapshot.connectionState!=ConnectionState.done)return const CircularProgressIndicator();
-          if(snapshot.hasError||!snapshot.hasData)return Text(paymentHistoryError(
-            snapshot.error??StateError('Missing receipt')));
+          if(snapshot.hasError||!snapshot.hasData){return Text(paymentHistoryError(
+            snapshot.error??StateError('Missing receipt')));}
           final data=snapshot.requireData;
-          if(!widget.isCurrent())return const Text('Receipt context changed. Close this window.');
+          if(!widget.isCurrent()){return const Text('Receipt context changed. Close this window.');}
           return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
             Text(data.receipt,style:Theme.of(context).textTheme.titleMedium),
             Text('${data.studentCode} · ${data.studentName}'),
@@ -253,5 +260,5 @@ class _PaymentReceiptPanelState extends State<PaymentReceiptPanel>{
             if(_message!=null)Text(_message!),
           ]);
         }),
-      ]))));
+      ])));
 }
