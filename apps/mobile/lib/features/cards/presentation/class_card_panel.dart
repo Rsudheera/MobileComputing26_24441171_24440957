@@ -94,13 +94,18 @@ class _ClassCardPanelState extends State<ClassCardPanel>{
     setState(()=>_busy=true);
     try{
       final result=await widget.source.change(institute,card.id,operation,reason);
-      if(!mounted||epoch!=_epoch||widget.instituteId!=institute)return;
+      if(!mounted||epoch!=_epoch||widget.instituteId!=institute||
+          widget.obligationId!=obligation)return;
       setState(()=>_message='${result.action}: version ${result.card.version}. '
         'Refresh history before acting again; never rotate automatically on retry.');
       await _load(keepMessage:true);
     }catch(e){
       if(mounted&&epoch==_epoch)setState(()=>_message='${cardError(e)} Reconcile the original card version before retrying.');
-    }finally{if(mounted&&epoch==_epoch)setState(()=>_busy=false);}
+    }finally{
+      if(mounted&&widget.instituteId==institute&&widget.obligationId==obligation){
+        setState(()=>_busy=false);
+      }
+    }
   }
   @override Widget build(BuildContext context)=>Card(child:Padding(
     padding:const EdgeInsets.all(12),child:Column(
