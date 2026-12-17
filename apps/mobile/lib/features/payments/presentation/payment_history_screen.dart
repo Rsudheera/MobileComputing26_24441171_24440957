@@ -212,8 +212,9 @@ class _PaymentReceiptPanelState extends State<PaymentReceiptPanel>{
         setState((){_htmlFallback=e.htmlFallback;_message=e.message;});
       }
     }catch(_){
-      if(mounted&&widget.isCurrent())setState(()=>
-        _message='Receipt unavailable. Retry receipt download only; do not record another payment.');
+      if(mounted&&widget.isCurrent()) {
+        setState(()=>_message='Receipt unavailable. Retry receipt download only; do not record another payment.');
+      }
     }finally{
       if(mounted)setState(()=>_busy=false);
     }
