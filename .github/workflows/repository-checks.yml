@@ -91,3 +91,5 @@ jobs:
         run: node --test supabase/functions/class-card/card.test.mjs
       - name: Validate CARD and affected Postman collection JSON and scripts
         run: node scripts/check-card-postman.mjs
+      - name: Validate PAY-06 Postman collection JSON and scripts
+        run: node scripts/check-pay06-postman.mjs
