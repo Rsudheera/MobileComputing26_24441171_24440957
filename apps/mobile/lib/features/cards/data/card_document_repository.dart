@@ -62,8 +62,8 @@ class CardDocumentRepository implements CardDocumentSource{
   Future<Map<String,dynamic>> _rpc(String name,Map<String,dynamic> params)async{
     final actor=_actor();
     final value=await client.rpc(name,params:params);
-    if(_actor()!=actor)throw const CardDocumentError('Account changed. Discard card data.');
-    if(value is! Map)throw const CardDocumentError('Unexpected card server response.');
+    if(_actor()!=actor){throw const CardDocumentError('Account changed. Discard card data.');}
+    if(value is! Map){throw const CardDocumentError('Unexpected card server response.');}
     return Map<String,dynamic>.from(value);
   }
   @override
@@ -77,9 +77,9 @@ class CardDocumentRepository implements CardDocumentSource{
   }
   @override
   Future<CardDocument> download(String institute,String card,{String format='pdf'})async{
-    if(format!='pdf'&&format!='html')throw ArgumentError('Invalid format.');
+    if(format!='pdf'&&format!='html'){throw ArgumentError('Invalid format.');}
     final user=_actor(),jwt=client.auth.currentSession?.accessToken;
-    if(jwt==null)throw const CardDocumentError('Session required.');
+    if(jwt==null){throw const CardDocumentError('Session required.');}
     final uri=Uri.parse('${Env.supabaseUrl}/functions/v1/class-card');
     final response=await _http.post(uri,headers:{
       'Authorization':'Bearer $jwt','apikey':Env.supabasePublishableKey,
@@ -88,20 +88,20 @@ class CardDocumentRepository implements CardDocumentSource{
     if(_actor()!=user||client.auth.currentSession?.accessToken!=jwt){
       throw const CardDocumentError('Session changed. Discard card document.');
     }
-    if(response.statusCode==422)throw const CardDocumentError(
-      'PDF cannot represent this card text. Use HTML fallback.',htmlFallback:true);
-    if(response.statusCode!=200)throw CardDocumentError(cardHttpError(response.statusCode));
+    if(response.statusCode==422){throw const CardDocumentError(
+      'PDF cannot represent this card text. Use HTML fallback.',htmlFallback:true);}
+    if(response.statusCode!=200){throw CardDocumentError(cardHttpError(response.statusCode));}
     final mime=(response.headers['content-type']??'').toLowerCase();
     if(!mime.startsWith(format=='pdf'?'application/pdf':'text/html')){
       throw const CardDocumentError('Unexpected card document type.');
     }
     final filename=cardFilename(response.headers['content-disposition'],format,card);
-    if(filename==null)throw const CardDocumentError('Unsafe card document filename.');
+    if(filename==null){throw const CardDocumentError('Unsafe card document filename.');}
     final bytes=Uint8List.fromList(response.bodyBytes);
     if(format=='pdf'&&(bytes.length<5||utf8.decode(bytes.sublist(0,5))!='%PDF-')){
       throw const CardDocumentError('Invalid PDF document.');
     }
-    if(bytes.isEmpty)throw const CardDocumentError('Empty card document.');
+    if(bytes.isEmpty){throw const CardDocumentError('Empty card document.');}
     return CardDocument(bytes,filename,format);
   }
   @override
@@ -114,7 +114,7 @@ class CardDocumentRepository implements CardDocumentSource{
       'target_institute_id':institute,'target_card_id':card,'target_request_id':requestId}));
   @override
   Future<String> authorizeWhatsApp(String institute,String card,String token,String requestId)async{
-    if(!isCardToken(token))throw const CardDocumentError('Invalid QR token.');
+    if(!isCardToken(token)){throw const CardDocumentError('Invalid QR token.');}
     final result=await _rpc('record_class_card_share',{
       'target_institute_id':institute,'target_card_id':card,
       'raw_token':token,'target_request_id':requestId});

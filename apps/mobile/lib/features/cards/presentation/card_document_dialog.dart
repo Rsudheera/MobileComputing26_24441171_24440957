@@ -39,20 +39,20 @@ class _CardDocumentDialogState extends State<CardDocumentDialog>{
     super.dispose();
   }
   Future<void> _perform(Future<void> Function(int epoch) operation)async{
-    if(_busy||!_current)return;
+    if(_busy||!_current){return;}
     final epoch=_epoch;
     setState((){_busy=true;_message=null;});
     try{await operation(epoch);}
     on CardDocumentError catch(e){
-      if(_current&&epoch==_epoch)setState((){
+      if(_current&&epoch==_epoch){setState((){
         _message=e.message;
-        if(e.htmlFallback)_fallback=true;
-      });
+        if(e.htmlFallback){_fallback=true;}
+      });}
     }catch(_){
-      if(_current&&epoch==_epoch)setState(()=>
-        _message='Card operation unavailable. Check server status before retrying.');
+      if(_current&&epoch==_epoch){setState(()=>
+        _message='Card operation unavailable. Check server status before retrying.');}
     }finally{
-      if(_current&&epoch==_epoch)setState(()=>_busy=false);
+      if(_current&&epoch==_epoch){setState(()=>_busy=false);}
     }
   }
   Future<bool> _confirm(String title,String message)async=>
@@ -63,11 +63,11 @@ class _CardDocumentDialogState extends State<CardDocumentDialog>{
       ]))??false;
   void _reveal()=>_perform((epoch)async{
     final token=await widget.source.recoverToken(widget.instituteId,widget.cardId);
-    if(_current&&epoch==_epoch)setState(()=>_token=token);
+    if(_current&&epoch==_epoch){setState(()=>_token=token);}
   });
-  void _hide(){if(mounted)setState(()=>_token=null);}
+  void _hide(){if(mounted){setState(()=>_token=null);}}
   Future<Uint8List> _pdfBytes(CardDocument doc)async{
-    if(doc.format=='pdf')return doc.bytes;
+    if(doc.format=='pdf'){return doc.bytes;}
     final pdf=pw.Document();
     final widgets=await html_pdf.HTMLToPdf().convert(utf8.decode(doc.bytes));
     pdf.addPage(pw.MultiPage(pageFormat:PdfPageFormat.a4,build:(ctx)=>widgets));
@@ -81,9 +81,9 @@ class _CardDocumentDialogState extends State<CardDocumentDialog>{
     await _perform((epoch)async{
       final doc=await widget.source.download(widget.instituteId,widget.cardId,
         format:html?'html':'pdf');
-      if(!_current||epoch!=_epoch)return;
+      if(!_current||epoch!=_epoch){return;}
       final bytes=await _pdfBytes(doc);
-      if(!_current||epoch!=_epoch)return;
+      if(!_current||epoch!=_epoch){return;}
       final name=html?doc.filename.replaceAll('.html','.pdf'):doc.filename;
       if(print){
         await Printing.layoutPdf(name:name,onLayout:(_)=>bytes);
@@ -99,21 +99,21 @@ class _CardDocumentDialogState extends State<CardDocumentDialog>{
   }
   void _checkEmail()=>_perform((epoch)async{
     final value=await widget.source.emailStatus(widget.instituteId,widget.cardId);
-    if(_current&&epoch==_epoch)setState(()=>_email=value);
+    if(_current&&epoch==_epoch){setState(()=>_email=value);}
   });
   Future<void> _requestEmail()async{
     if(!await _confirm('Request card email?',
       'This currently uses a SIMULATION ONLY outbox. '
       'No real email delivery will occur. The backend verifies recipient permission.'))return;
-    if(!_current)return;
+    if(!_current){return;}
     _emailRequestId??=const Uuid().v4();
     await _perform((epoch)async{
       final value=await widget.source.requestEmail(
         widget.instituteId,widget.cardId,_emailRequestId!);
-      if(_current&&epoch==_epoch)setState((){
+      if(_current&&epoch==_epoch){setState((){
         _email=value;_emailRequestId=null;
         _message='Email request recorded. Delivery is not confirmed.';
-      });
+      });}
     });
   }
   Future<void> _manualShare()async{
@@ -121,26 +121,26 @@ class _CardDocumentDialogState extends State<CardDocumentDialog>{
       'Select and verify the permitted CARD/WhatsApp recipient before continuing. '
       'The server verifies permission but cannot ensure that you choose the right '
       'recipient in the device sharing dialog. Authorization does NOT confirm delivery.'))return;
-    if(!_current)return;
+    if(!_current){return;}
     _shareRequestId??=const Uuid().v4();
     await _perform((epoch)async{
       // Raw token remains local to this operation, never persisted in widget state.
       final token=await widget.source.recoverToken(widget.instituteId,widget.cardId);
-      if(!_current||epoch!=_epoch)return;
+      if(!_current||epoch!=_epoch){return;}
       final state=await widget.source.authorizeWhatsApp(
         widget.instituteId,widget.cardId,token,_shareRequestId!);
-      if(!_current||epoch!=_epoch)return;
+      if(!_current||epoch!=_epoch){return;}
       final doc=await widget.source.download(widget.instituteId,widget.cardId);
-      if(!_current||epoch!=_epoch)return;
+      if(!_current||epoch!=_epoch){return;}
       final confirmation=await _confirm('Select recipient in share sheet',
         'Authorization: $state. Verify the intended WhatsApp recipient on your device. '
         'This operation is recorded as authorization, not delivery.');
-      if(!confirmation||!_current||epoch!=_epoch)return;
+      if(!confirmation||!_current||epoch!=_epoch){return;}
       await Printing.sharePdf(bytes:doc.bytes,filename:doc.filename);
-      if(_current&&epoch==_epoch)setState((){
+      if(_current&&epoch==_epoch){setState((){
         _shareRequestId=null;
         _message='Manual sharing opened. No delivery confirmation is available.';
-      });
+      });}
     });
   }
   @override Widget build(BuildContext context)=>Dialog(child:ConstrainedBox(
@@ -184,5 +184,5 @@ class _CardDocumentDialogState extends State<CardDocumentDialog>{
         ],
         if(_busy)const LinearProgressIndicator(),
         if(_message!=null)Text(_message!),
-      ]))))));
+      ])))));
 }
