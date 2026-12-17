@@ -18,8 +18,8 @@ void main(){
     expect(isScannableToken('f'*64),true);
     expect(isScannableToken('F'*64),false);
     expect(isScannableToken('f'*63),false);
-    expect(isScannableToken(' '+('f'*64)),false);
-    expect(isScannableToken('https://example.com/'+('f'*64)),false);
+    expect(isScannableToken(' ${'f'*64}'),false);
+    expect(isScannableToken('https://example.com/${'f'*64}'),false);
     expect(isScannableToken(null),false);
   });
   test('VALID is nonbinding and selected-context bound',(){

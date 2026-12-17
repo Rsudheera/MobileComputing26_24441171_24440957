@@ -192,8 +192,8 @@ class _InstituteShellState extends State<InstituteShell> {
       return QrSessionScanScreen(
         key:ValueKey('scan-${institute.id}-${widget.email}-${institute.membershipId}'),
         instituteId:institute.id,timezone:institute.timezone,
-        classSource:widget.classSource!,sessionSource:_sessionSource!,
-        validationSource:_validationSource!,
+        classSource:widget.classSource!,sessionSource:_sessionSource,
+        validationSource:_validationSource,
         accountId:widget.classSource is ClassRepository
           ? ((widget.classSource as ClassRepository).client.auth.currentUser?.id ?? '')
           : '',
