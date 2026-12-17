@@ -1,3 +1,5 @@
+import 'package:tuition_mobile_app/features/payments/data/payment_history_repository.dart';
+import 'package:tuition_mobile_app/features/payments/data/payment_receipt_repository.dart';
 import 'package:tuition_mobile_app/features/payments/data/cash_payment_repository.dart';
 import 'package:tuition_mobile_app/features/payments/data/cash_intent_store.dart';
 import 'package:tuition_mobile_app/features/payments/data/fee_obligation_repository.dart';
@@ -66,6 +68,10 @@ class _InstituteShellState extends State<InstituteShell> {
   late final CashPaymentSource? _cashSource = widget.classSource is ClassRepository
       ? CashPaymentRepository((widget.classSource as ClassRepository).client) : null;
   final CashIntentStore _cashStore = SecureCashIntentStore();
+  late final PaymentHistorySource? _historySource = widget.classSource is ClassRepository
+      ? PaymentHistoryRepository((widget.classSource as ClassRepository).client) : null;
+  late final PaymentReceiptSource? _receiptSource = widget.classSource is ClassRepository
+      ? PaymentReceiptRepository((widget.classSource as ClassRepository).client) : null;
   bool _showTeachers = false;
   late final TeacherSource? _teacherSource = widget.classSource is ClassRepository
       ? TeacherRepository((widget.classSource as ClassRepository).client) : null;
@@ -174,6 +180,7 @@ class _InstituteShellState extends State<InstituteShell> {
       return FeeObligationScreen(key: ValueKey('payments-${institute.id}'),
         source: _obligationSource,instituteId: institute.id,timezone: institute.timezone,
         cashSource:_cashSource,intentStore:_cashStore,
+        historySource:_historySource,receiptSource:_receiptSource,
         accountId:widget.classSource is ClassRepository
           ? (widget.classSource as ClassRepository).client.auth.currentUser?.id : null,
         collectorId:institute.membershipId);
