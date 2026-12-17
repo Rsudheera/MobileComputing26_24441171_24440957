@@ -1,3 +1,6 @@
+import '../data/payment_history_repository.dart';
+import '../data/payment_receipt_repository.dart';
+import 'payment_history_screen.dart';
 import '../data/cash_payment_repository.dart';
 import '../data/cash_intent_store.dart';
 import 'cash_payment_panel.dart';
@@ -9,11 +12,14 @@ import '../data/fee_obligation_repository.dart';
 class FeeObligationScreen extends StatefulWidget {
   const FeeObligationScreen({super.key,required this.source,
     required this.instituteId,required this.timezone,
-    this.cashSource,this.intentStore,this.accountId,this.collectorId});
+    this.cashSource,this.intentStore,this.accountId,this.collectorId,
+    this.historySource,this.receiptSource});
   final FeeObligationSource source;
   final String instituteId,timezone;
   final CashPaymentSource? cashSource;
   final CashIntentStore? intentStore;
+  final PaymentHistorySource? historySource;
+  final PaymentReceiptSource? receiptSource;
   final String? accountId,collectorId;
   @override
   State<FeeObligationScreen> createState()=>_FeeObligationScreenState();
@@ -29,6 +35,7 @@ class _FeeObligationScreenState extends State<FeeObligationScreen>{
   String _selectionMessage='';
   bool _hasMore=false,_loadingMore=false;
   int _epoch=0;
+  bool _showHistory=false;
   String get _currentMonth {
     final now=tz.TZDateTime.now(tz.getLocation(widget.timezone));
     return '${now.year.toString().padLeft(4,'0')}-${now.month.toString().padLeft(2,'0')}-01';
@@ -51,6 +58,7 @@ class _FeeObligationScreenState extends State<FeeObligationScreen>{
       _from=_currentMonth;_to=billingMonthAfter(_from,1);
       _filter='ALL';_studentId=null;_classId=null;_message='';
       _selectedPaymentIds.clear();_selectedPaymentStudent=null;
+      _showHistory=false;
       _refresh();
     }
   }
@@ -136,10 +144,23 @@ class _FeeObligationScreenState extends State<FeeObligationScreen>{
   @override
   Widget build(BuildContext context)=>Center(child:ConstrainedBox(
     constraints:const BoxConstraints(maxWidth:920),
-    child:ListView(padding:const EdgeInsets.all(16),children:[
+    child:_showHistory&&widget.historySource!=null&&widget.receiptSource!=null
+      ? Column(children:[
+          Align(alignment:Alignment.centerLeft,child:TextButton.icon(
+            onPressed:()=>setState(()=>_showHistory=false),
+            icon:const Icon(Icons.arrow_back),label:const Text('Fee obligations'))),
+          Expanded(child:PaymentHistoryScreen(
+            key:ValueKey('history-${widget.instituteId}-${widget.accountId}-${widget.collectorId}'),
+            instituteId:widget.instituteId,timezone:widget.timezone,
+            source:widget.historySource!,receipts:widget.receiptSource!)),
+        ])
+      :ListView(padding:const EdgeInsets.all(16),children:[
       Row(children:[
         Expanded(child:Text('Fee obligations & balances',
           style:Theme.of(context).textTheme.headlineSmall)),
+        if(widget.historySource!=null&&widget.receiptSource!=null)
+          TextButton.icon(onPressed:()=>setState(()=>_showHistory=true),
+            icon:const Icon(Icons.receipt_long),label:const Text('History')),
         IconButton(onPressed:_refresh,tooltip:'Refresh balances',
           icon:const Icon(Icons.refresh)),
       ]),
