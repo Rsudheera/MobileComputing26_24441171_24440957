@@ -9,7 +9,8 @@ android {
     namespace = "com.tuitionapp.tuition_mobile_app"
     // CameraX 1.6 requires Android API 36; do not change targetSdk implicitly.
     compileSdk = 36
-    ndkVersion = flutter.ndkVersion
+    // Required by mobile_scanner and other Android plugins.
+    ndkVersion = "27.0.12077973"
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
@@ -25,7 +26,8 @@ android {
         applicationId = "com.tuitionapp.tuition_mobile_app"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = flutter.minSdkVersion
+        // mobile_scanner requires Android API 23 or newer.
+        minSdk = 23
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
