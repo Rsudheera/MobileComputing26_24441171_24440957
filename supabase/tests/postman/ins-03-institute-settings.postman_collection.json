@@ -1,0 +1,1556 @@
+{
+  "info": {
+    "name": "INS-03 — Institute settings and branded receipt acceptance",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Development only; verifies distinct synthetic institutes and existing synthetic archived receipts; temporarily changes institute A document settings and restores the original content at end, leaving revision/audits. No cash, cards or provider activation. If interrupted after update, restore original values explicitly after checking revision. Requires ins03DeploymentConfirmed=YES and ins03SettingsFixturesAccepted=YES."
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const req=[\"baseUrl\",\"publishableKey\",\"ownerAEmail\",\"ownerAPassword\",\"ownerBEmail\",\"ownerBPassword\",\"staffEmail\",\"staffPassword\",\"ownerAInstituteId\",\"ownerBInstituteId\"];",
+          "const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+          "if(req.some(k=>!pm.environment.get(k))||pm.environment.get(\"baseUrl\")!==\"https://gbyvposqacszorbagsuy.supabase.co\"||!uuid.test(pm.environment.get(\"ownerAInstituteId\"))||!uuid.test(pm.environment.get(\"ownerBInstituteId\"))||pm.environment.get(\"ownerAInstituteId\")===pm.environment.get(\"ownerBInstituteId\")||[\"payReceiptDeploymentConfirmed\"].some(k=>pm.environment.get(k)!==\"YES\")){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Development-only environment, distinct synthetic institutes, receipt deployment confirmation required\");}",
+          "if(['ins03DeploymentConfirmed','ins03SettingsFixturesAccepted'].some(k=>pm.environment.get(k)!=='YES')){pm.variables.set('payReady','NO');pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error('Confirm INS-03 deployment and synthetic settings changes before running');}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Login ownerA",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/v1/token?grant_type=password",
+        "body": {
+          "mode": "raw",
+          "raw": "{{payLogin}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set(\"payReady\",\"NO\");",
+              "[\"A\",\"B\",\"S\"].forEach(k=>{pm.variables.unset(\"payToken\"+k);pm.variables.unset(\"payUser\"+k);});",
+              "[\"p4Headers\",\"p4Details\",\"p4Intents\",\"p4Body\",\"p4Missing\",\"p4OwnerMembership\",\"p4Recovered\"].forEach(k=>pm.variables.unset(k));",
+              "pm.variables.set(\"payLogin\",JSON.stringify({email:pm.environment.get(\"ownerAEmail\"),password:pm.environment.get(\"ownerAPassword\")}));",
+              "[\"p5Body\",\"p5Projection\"].forEach(k=>pm.variables.unset(k));",
+              "pm.request.headers.remove(\"Authorization\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&typeof b.access_token===\"string\"&&!!b.user?.id,\"ownerA authenticated\");put(\"payTokenA\",b.access_token);put(\"payUserA\",b.user.id);pm.variables.unset(\"payLogin\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Login ownerB",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/v1/token?grant_type=password",
+        "body": {
+          "mode": "raw",
+          "raw": "{{payLogin}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set(\"payLogin\",JSON.stringify({email:pm.environment.get(\"ownerBEmail\"),password:pm.environment.get(\"ownerBPassword\")}));",
+              "pm.request.headers.remove(\"Authorization\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&typeof b.access_token===\"string\"&&!!b.user?.id,\"ownerB authenticated\");put(\"payTokenB\",b.access_token);put(\"payUserB\",b.user.id);pm.variables.unset(\"payLogin\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Login staff",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/v1/token?grant_type=password",
+        "body": {
+          "mode": "raw",
+          "raw": "{{payLogin}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set(\"payLogin\",JSON.stringify({email:pm.environment.get(\"staffEmail\"),password:pm.environment.get(\"staffPassword\")}));",
+              "pm.request.headers.remove(\"Authorization\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&typeof b.access_token===\"string\"&&!!b.user?.id,\"staff authenticated\");put(\"payTokenS\",b.access_token);put(\"payUserS\",b.user.id);pm.variables.unset(\"payLogin\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify synthetic institute A",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/institutes?id=eq.{{ownerAInstituteId}}&select=id,name,timezone,status"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.request.headers.remove(\"Authorization\");",
+              "const receiptRunToken=pm.variables.get(\"payTokenA\");if(typeof receiptRunToken!==\"string\"||!receiptRunToken){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full collection to obtain a login token\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",receiptRunToken].join(\" \")});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&Array.isArray(b)&&b.length===1&&b[0].id===pm.environment.get(\"ownerAInstituteId\")&&b[0].name.startsWith(\"Synthetic integration ownerA \")&&b[0].timezone===\"Asia/Colombo\"&&b[0].status===\"ACTIVE\",\"Synthetic institute A verified\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify synthetic institute B",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/institutes?id=eq.{{ownerBInstituteId}}&select=id,name,timezone,status"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.request.headers.remove(\"Authorization\");",
+              "const receiptRunToken=pm.variables.get(\"payTokenB\");if(typeof receiptRunToken!==\"string\"||!receiptRunToken){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full collection to obtain a login token\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",receiptRunToken].join(\" \")});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&Array.isArray(b)&&b.length===1&&b[0].id===pm.environment.get(\"ownerBInstituteId\")&&b[0].name.startsWith(\"Synthetic integration ownerB \")&&b[0].timezone===\"Asia/Colombo\"&&b[0].status===\"ACTIVE\",\"Synthetic institute B verified\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify membership A",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/institute_memberships?institute_id=eq.{{ownerAInstituteId}}&user_id=eq.{{payUserA}}&select=id,role,status"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.request.headers.remove(\"Authorization\");",
+              "const receiptRunToken=pm.variables.get(\"payTokenA\");if(typeof receiptRunToken!==\"string\"||!receiptRunToken){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full collection to obtain a login token\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",receiptRunToken].join(\" \")});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&Array.isArray(b)&&b.length===1&&b[0].role===\"OWNER_ADMIN\"&&b[0].status===\"ACTIVE\",\"Active OWNER_ADMIN membership\");",
+              "put(\"p4OwnerMembership\",b[0].id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify membership B",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/institute_memberships?institute_id=eq.{{ownerBInstituteId}}&user_id=eq.{{payUserB}}&select=id,role,status"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.request.headers.remove(\"Authorization\");",
+              "const receiptRunToken=pm.variables.get(\"payTokenB\");if(typeof receiptRunToken!==\"string\"||!receiptRunToken){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full collection to obtain a login token\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",receiptRunToken].join(\" \")});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&Array.isArray(b)&&b.length===1&&b[0].role===\"OWNER_ADMIN\"&&b[0].status===\"ACTIVE\",\"Active OWNER_ADMIN membership\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify membership S",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/institute_memberships?institute_id=eq.{{ownerAInstituteId}}&user_id=eq.{{payUserS}}&select=id,role,status"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.request.headers.remove(\"Authorization\");",
+              "const receiptRunToken=pm.variables.get(\"payTokenS\");if(typeof receiptRunToken!==\"string\"||!receiptRunToken){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full collection to obtain a login token\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",receiptRunToken].join(\" \")});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&Array.isArray(b)&&b.length===1&&b[0].role===\"ADMIN_STAFF\"&&b[0].status===\"ACTIVE\",\"Active ADMIN_STAFF membership\");ok(new Set([get(\"payUserA\"),get(\"payUserB\"),get(\"payUserS\")]).size===3,\"Distinct accounts\");put(\"payStaffMembership\",b[0].id);put(\"payReady\",\"YES\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Determine staff payment permission",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/membership_permissions?institute_id=eq.{{ownerAInstituteId}}&membership_id=eq.{{payStaffMembership}}&permission_code=eq.PAYMENT_RECORD&select=permission_code"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const receiptRunToken=pm.variables.get(\"payTokenA\");if(typeof receiptRunToken!==\"string\"||!receiptRunToken){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full collection to obtain a login token\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",receiptRunToken].join(\" \")});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const b=pm.response.json();const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);",
+              "ok(pm.response.code===200&&Array.isArray(b)&&b.length<=1,\"Staff permission inspected without mutation\");put(\"payStaffPayment\",b.length===1?\"YES\":\"NO\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read existing synthetic payment headers",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/payment_transactions?institute_id=eq.{{ownerAInstituteId}}&external_reference=eq.Synthetic%20PAY-03.7&select=*&order=id.asc"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const receiptRunToken=pm.variables.get(\"payTokenA\");if(typeof receiptRunToken!==\"string\"||!receiptRunToken){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full collection to obtain a login token\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",receiptRunToken].join(\" \")});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "let b;try{b=pm.response.json()}catch(e){b=null}const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const cents=x=>Math.round(Number(x)*100);const canon=x=>Array.isArray(x)?x.map(canon):x&&typeof x===\"object\"?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canon(x[k])])):x;const same=(a,b)=>JSON.stringify(canon(a))===JSON.stringify(canon(b));const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+              "ok(pm.response.code===200&&Array.isArray(b)&&b.length===3&&b.every(t=>t.institute_id===pm.environment.get(\"ownerAInstituteId\")&&t.external_reference===\"Synthetic PAY-03.7\"&&t.method===\"CASH\"&&t.currency===\"LKR\"&&uuid.test(t.id)&&uuid.test(t.idempotency_key)&&uuid.test(t.student_id)&&t.collected_by_membership_id===get(\"p4OwnerMembership\")&&/^RCPT-[0-9A-F]{32}$/.test(t.receipt_number))&&new Set(b.map(t=>t.idempotency_key)).size===3&&b.reduce((n,t)=>n+cents(t.amount),0)===640000,\"Exactly three known owner-collected synthetic payment headers\");put(\"p4Headers\",JSON.stringify(b));put(\"p4Details\",\"[]\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify archived fixture receipt 1",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/get_payment_details",
+        "body": {
+          "mode": "raw",
+          "raw": "{{p4Body}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const t=JSON.parse(pm.variables.get(\"p4Headers\"))[0];pm.variables.set(\"p4Body\",JSON.stringify({target_institute_id:pm.environment.get(\"ownerAInstituteId\"),target_transaction_id:t.id}));",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const receiptRunToken=pm.variables.get(\"payTokenA\");if(typeof receiptRunToken!==\"string\"||!receiptRunToken){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full collection to obtain a login token\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",receiptRunToken].join(\" \")});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "let b;try{b=pm.response.json()}catch(e){b=null}const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const cents=x=>Math.round(Number(x)*100);const canon=x=>Array.isArray(x)?x.map(canon):x&&typeof x===\"object\"?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canon(x[k])])):x;const same=(a,b)=>JSON.stringify(canon(a))===JSON.stringify(canon(b));const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+              "const t=JSON.parse(get(\"p4Headers\"))[0];ok(pm.response.code===200&&b.transaction.id===t.id&&b.transaction.receipt_number===t.receipt_number&&b.student.id===t.student_id&&b.student.active===false&&b.student.student_code.startsWith(\"PAY3-\")&&Array.isArray(b.allocations)&&b.allocations.length>=1&&b.allocations.length<=2&&b.allocations.every(a=>uuid.test(a.obligation_id)&&a.class_code.startsWith(\"PAY3-\"))&&b.allocations.reduce((n,a)=>n+cents(a.amount),0)===cents(t.amount),\"Verified archived synthetic student and allocations\");const d=JSON.parse(get(\"p4Details\"));d.push(b);put(\"p4Details\",JSON.stringify(d));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify archived fixture receipt 2",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/get_payment_details",
+        "body": {
+          "mode": "raw",
+          "raw": "{{p4Body}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const t=JSON.parse(pm.variables.get(\"p4Headers\"))[1];pm.variables.set(\"p4Body\",JSON.stringify({target_institute_id:pm.environment.get(\"ownerAInstituteId\"),target_transaction_id:t.id}));",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const receiptRunToken=pm.variables.get(\"payTokenA\");if(typeof receiptRunToken!==\"string\"||!receiptRunToken){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full collection to obtain a login token\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",receiptRunToken].join(\" \")});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "let b;try{b=pm.response.json()}catch(e){b=null}const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const cents=x=>Math.round(Number(x)*100);const canon=x=>Array.isArray(x)?x.map(canon):x&&typeof x===\"object\"?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canon(x[k])])):x;const same=(a,b)=>JSON.stringify(canon(a))===JSON.stringify(canon(b));const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+              "const t=JSON.parse(get(\"p4Headers\"))[1];ok(pm.response.code===200&&b.transaction.id===t.id&&b.transaction.receipt_number===t.receipt_number&&b.student.id===t.student_id&&b.student.active===false&&b.student.student_code.startsWith(\"PAY3-\")&&Array.isArray(b.allocations)&&b.allocations.length>=1&&b.allocations.length<=2&&b.allocations.every(a=>uuid.test(a.obligation_id)&&a.class_code.startsWith(\"PAY3-\"))&&b.allocations.reduce((n,a)=>n+cents(a.amount),0)===cents(t.amount),\"Verified archived synthetic student and allocations\");const d=JSON.parse(get(\"p4Details\"));d.push(b);put(\"p4Details\",JSON.stringify(d));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify archived fixture receipt 3",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/rest/v1/rpc/get_payment_details",
+        "body": {
+          "mode": "raw",
+          "raw": "{{p4Body}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get(\"payReady\")!==\"YES\"){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full ordered collection after preflight\");}",
+              "const t=JSON.parse(pm.variables.get(\"p4Headers\"))[2];pm.variables.set(\"p4Body\",JSON.stringify({target_institute_id:pm.environment.get(\"ownerAInstituteId\"),target_transaction_id:t.id}));",
+              "pm.request.headers.remove(\"Authorization\");",
+              "const receiptRunToken=pm.variables.get(\"payTokenA\");if(typeof receiptRunToken!==\"string\"||!receiptRunToken){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error(\"Run full collection to obtain a login token\");}",
+              "pm.request.headers.upsert({key:\"Authorization\",value:[\"Bearer\",receiptRunToken].join(\" \")});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set(\"payReady\",\"NO\");pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "let b;try{b=pm.response.json()}catch(e){b=null}const get=k=>pm.variables.get(k);const put=(k,v)=>pm.variables.set(k,v);const cents=x=>Math.round(Number(x)*100);const canon=x=>Array.isArray(x)?x.map(canon):x&&typeof x===\"object\"?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canon(x[k])])):x;const same=(a,b)=>JSON.stringify(canon(a))===JSON.stringify(canon(b));const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+              "const t=JSON.parse(get(\"p4Headers\"))[2];ok(pm.response.code===200&&b.transaction.id===t.id&&b.transaction.receipt_number===t.receipt_number&&b.student.id===t.student_id&&b.student.active===false&&b.student.student_code.startsWith(\"PAY3-\")&&Array.isArray(b.allocations)&&b.allocations.length>=1&&b.allocations.length<=2&&b.allocations.every(a=>uuid.test(a.obligation_id)&&a.class_code.startsWith(\"PAY3-\"))&&b.allocations.reduce((n,a)=>n+cents(a.amount),0)===cents(t.amount),\"Verified archived synthetic student and allocations\");const d=JSON.parse(get(\"p4Details\"));d.push(b);put(\"p4Details\",JSON.stringify(d));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read original institute A settings",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "url": "{{baseUrl}}/rest/v1/rpc/get_institute_settings",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get('payReady')!=='YES'){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error('Run the full ordered collection after preflight');}",
+              "pm.request.headers.remove('Authorization');",
+              "const token=pm.variables.get('payTokenA');if(!token)throw new Error('Missing login token');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+token});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set('payReady','NO');pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const get=k=>pm.variables.get(k),put=(k,v)=>pm.variables.set(k,v);const canon=x=>Array.isArray(x)?x.map(canon):x&&typeof x==='object'?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canon(x[k])])):x;const same=(a,b)=>JSON.stringify(canon(a))===JSON.stringify(canon(b));",
+              "const b=pm.response.json(); ok(b.address!=='Synthetic INS-03 test address'||b.receipt_branding.subtitle!=='Synthetic <branding>','Previous interrupted run must be restored first');",
+              "const validText=(v,n)=>typeof v==='string'&&v.trim()===v&&v.length>=1&&v.length<=n&&!/[\\u0000-\\u001f\\u007f-\\u009f]/.test(v);ok(pm.response.code===200&&b.institute_id===pm.environment.get('ownerAInstituteId')&&b.name.startsWith('Synthetic integration ownerA ')&&validText(b.name,150)&&validText(b.address,300)&&Number.isInteger(b.revision)&&b.revision<999999997&&b.receipt_branding&&b.card_branding,'Verified restorable synthetic profile');put('ins03Original',JSON.stringify(b));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read independent institute B settings",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "url": "{{baseUrl}}/rest/v1/rpc/get_institute_settings",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerBInstituteId}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get('payReady')!=='YES'){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error('Run the full ordered collection after preflight');}",
+              "pm.request.headers.remove('Authorization');",
+              "const token=pm.variables.get('payTokenB');if(!token)throw new Error('Missing login token');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+token});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set('payReady','NO');pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const get=k=>pm.variables.get(k),put=(k,v)=>pm.variables.set(k,v);const canon=x=>Array.isArray(x)?x.map(canon):x&&typeof x==='object'?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canon(x[k])])):x;const same=(a,b)=>JSON.stringify(canon(a))===JSON.stringify(canon(b));",
+              "const b=pm.response.json();",
+              "ok(pm.response.code===200&&b.institute_id===pm.environment.get('ownerBInstituteId'),'B settings isolated');put('ins03B',JSON.stringify(b));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Foreign owner cannot read A settings",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "url": "{{baseUrl}}/rest/v1/rpc/get_institute_settings",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get('payReady')!=='YES'){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error('Run the full ordered collection after preflight');}",
+              "pm.request.headers.remove('Authorization');",
+              "const token=pm.variables.get('payTokenB');if(!token)throw new Error('Missing login token');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+token});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set('payReady','NO');pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const get=k=>pm.variables.get(k),put=(k,v)=>pm.variables.set(k,v);const canon=x=>Array.isArray(x)?x.map(canon):x&&typeof x==='object'?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canon(x[k])])):x;const same=(a,b)=>JSON.stringify(canon(a))===JSON.stringify(canon(b));",
+              "const b=pm.response.json();",
+              "ok(pm.response.code>=400&&pm.response.code<500&&b.code==='42501','Foreign denied');"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Staff cannot read owner settings",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "url": "{{baseUrl}}/rest/v1/rpc/get_institute_settings",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get('payReady')!=='YES'){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error('Run the full ordered collection after preflight');}",
+              "pm.request.headers.remove('Authorization');",
+              "const token=pm.variables.get('payTokenS');if(!token)throw new Error('Missing login token');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+token});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set('payReady','NO');pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const get=k=>pm.variables.get(k),put=(k,v)=>pm.variables.set(k,v);const canon=x=>Array.isArray(x)?x.map(canon):x&&typeof x==='object'?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canon(x[k])])):x;const same=(a,b)=>JSON.stringify(canon(a))===JSON.stringify(canon(b));",
+              "const b=pm.response.json();",
+              "ok(pm.response.code>=400&&pm.response.code<500&&b.code==='42501','Staff denied');"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Anonymous cannot read owner settings",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "url": "{{baseUrl}}/rest/v1/rpc/get_institute_settings",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get('payReady')!=='YES'){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error('Run the full ordered collection after preflight');}",
+              "pm.request.headers.remove('Authorization');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set('payReady','NO');pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const get=k=>pm.variables.get(k),put=(k,v)=>pm.variables.set(k,v);const canon=x=>Array.isArray(x)?x.map(canon):x&&typeof x==='object'?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canon(x[k])])):x;const same=(a,b)=>JSON.stringify(canon(a))===JSON.stringify(canon(b));",
+              "ok([401,403].includes(pm.response.code),'Anonymous denied');"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject malformed logo",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "url": "{{baseUrl}}/rest/v1/rpc/set_institute_settings",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{ins03Body}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get('payReady')!=='YES'){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error('Run the full ordered collection after preflight');}",
+              "const s=JSON.parse(pm.variables.get('ins03Original'));const p={target_institute_id:pm.environment.get('ownerAInstituteId'),expected_revision:s.revision,profile_name:s.name,profile_address:'Synthetic INS-03 test address',receipt_brand:{subtitle:'Synthetic <branding>',accent_color:'#123456',show_address:true,show_logo:true},card_brand:{subtitle:'Synthetic class card',accent_color:'#234567',show_address:false,show_logo:true},logo_rgb:'112233'.repeat(1024)};p.logo_rgb='bad';putBody(p);",
+              "function putBody(x){pm.variables.set('ins03Body',JSON.stringify(x));}",
+              "pm.request.headers.remove('Authorization');",
+              "const token=pm.variables.get('payTokenA');if(!token)throw new Error('Missing login token');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+token});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set('payReady','NO');pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const get=k=>pm.variables.get(k),put=(k,v)=>pm.variables.set(k,v);const canon=x=>Array.isArray(x)?x.map(canon):x&&typeof x==='object'?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canon(x[k])])):x;const same=(a,b)=>JSON.stringify(canon(a))===JSON.stringify(canon(b));",
+              "const b=pm.response.json();",
+              "ok(pm.response.code>=400&&pm.response.code<500&&b.code==='22023'&&b.details==='INVALID_INSTITUTE_SETTINGS','Malformed raster denied');"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject unsafe color",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "url": "{{baseUrl}}/rest/v1/rpc/set_institute_settings",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{ins03Body}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get('payReady')!=='YES'){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error('Run the full ordered collection after preflight');}",
+              "const s=JSON.parse(pm.variables.get('ins03Original'));const p={target_institute_id:pm.environment.get('ownerAInstituteId'),expected_revision:s.revision,profile_name:s.name,profile_address:'Synthetic INS-03 test address',receipt_brand:{subtitle:'Synthetic <branding>',accent_color:'#123456',show_address:true,show_logo:true},card_brand:{subtitle:'Synthetic class card',accent_color:'#234567',show_address:false,show_logo:true},logo_rgb:'112233'.repeat(1024)};p.receipt_brand.accent_color='url(evil)';pm.variables.set('ins03Body',JSON.stringify(p));",
+              "pm.request.headers.remove('Authorization');",
+              "const token=pm.variables.get('payTokenA');if(!token)throw new Error('Missing login token');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+token});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set('payReady','NO');pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const get=k=>pm.variables.get(k),put=(k,v)=>pm.variables.set(k,v);const canon=x=>Array.isArray(x)?x.map(canon):x&&typeof x==='object'?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canon(x[k])])):x;const same=(a,b)=>JSON.stringify(canon(a))===JSON.stringify(canon(b));",
+              "const b=pm.response.json();",
+              "ok(pm.response.code>=400&&pm.response.code<500&&b.details==='INVALID_INSTITUTE_SETTINGS','Unsafe color denied');"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Staff cannot update owner settings",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "url": "{{baseUrl}}/rest/v1/rpc/set_institute_settings",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{ins03Body}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get('payReady')!=='YES'){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error('Run the full ordered collection after preflight');}",
+              "const s=JSON.parse(pm.variables.get('ins03Original'));const p={target_institute_id:pm.environment.get('ownerAInstituteId'),expected_revision:s.revision,profile_name:s.name,profile_address:'Synthetic INS-03 test address',receipt_brand:{subtitle:'Synthetic <branding>',accent_color:'#123456',show_address:true,show_logo:true},card_brand:{subtitle:'Synthetic class card',accent_color:'#234567',show_address:false,show_logo:true},logo_rgb:'112233'.repeat(1024)};pm.variables.set('ins03Body',JSON.stringify(p));",
+              "pm.request.headers.remove('Authorization');",
+              "const token=pm.variables.get('payTokenS');if(!token)throw new Error('Missing login token');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+token});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set('payReady','NO');pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const get=k=>pm.variables.get(k),put=(k,v)=>pm.variables.set(k,v);const canon=x=>Array.isArray(x)?x.map(canon):x&&typeof x==='object'?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canon(x[k])])):x;const same=(a,b)=>JSON.stringify(canon(a))===JSON.stringify(canon(b));",
+              "const b=pm.response.json();",
+              "ok(pm.response.code>=400&&pm.response.code<500&&b.code==='42501','Staff denied update');"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Save synthetic profile branding",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "url": "{{baseUrl}}/rest/v1/rpc/set_institute_settings",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{ins03Body}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get('payReady')!=='YES'){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error('Run the full ordered collection after preflight');}",
+              "const s=JSON.parse(pm.variables.get('ins03Original'));const p={target_institute_id:pm.environment.get('ownerAInstituteId'),expected_revision:s.revision,profile_name:s.name,profile_address:'Synthetic INS-03 test address',receipt_brand:{subtitle:'Synthetic <branding>',accent_color:'#123456',show_address:true,show_logo:true},card_brand:{subtitle:'Synthetic class card',accent_color:'#234567',show_address:false,show_logo:true},logo_rgb:'112233'.repeat(1024)};pm.variables.set('ins03Body',JSON.stringify(p));",
+              "pm.request.headers.remove('Authorization');",
+              "const token=pm.variables.get('payTokenA');if(!token)throw new Error('Missing login token');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+token});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set('payReady','NO');pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const get=k=>pm.variables.get(k),put=(k,v)=>pm.variables.set(k,v);const canon=x=>Array.isArray(x)?x.map(canon):x&&typeof x==='object'?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canon(x[k])])):x;const same=(a,b)=>JSON.stringify(canon(a))===JSON.stringify(canon(b));",
+              "const b=pm.response.json();",
+              "const s=JSON.parse(get('ins03Original'));ok(pm.response.code===200&&b.status==='UPDATED'&&b.settings.revision===s.revision+1&&b.settings.address==='Synthetic INS-03 test address'&&b.settings.logo_rgb==='112233'.repeat(1024)&&same(b.settings.notification_preferences,s.notification_preferences),'Versioned branding saved without altering MSG preferences');put('ins03Updated',JSON.stringify(b.settings));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Stale revision cannot overwrite",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "url": "{{baseUrl}}/rest/v1/rpc/set_institute_settings",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{ins03Body}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get('payReady')!=='YES'){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error('Run the full ordered collection after preflight');}",
+              "const s=JSON.parse(pm.variables.get('ins03Original'));const p={target_institute_id:pm.environment.get('ownerAInstituteId'),expected_revision:s.revision,profile_name:s.name,profile_address:'Synthetic INS-03 test address',receipt_brand:{subtitle:'Synthetic <branding>',accent_color:'#123456',show_address:true,show_logo:true},card_brand:{subtitle:'Synthetic class card',accent_color:'#234567',show_address:false,show_logo:true},logo_rgb:'112233'.repeat(1024)};p.profile_address='Stale value';pm.variables.set('ins03Body',JSON.stringify(p));",
+              "pm.request.headers.remove('Authorization');",
+              "const token=pm.variables.get('payTokenA');if(!token)throw new Error('Missing login token');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+token});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set('payReady','NO');pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const get=k=>pm.variables.get(k),put=(k,v)=>pm.variables.set(k,v);const canon=x=>Array.isArray(x)?x.map(canon):x&&typeof x==='object'?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canon(x[k])])):x;const same=(a,b)=>JSON.stringify(canon(a))===JSON.stringify(canon(b));",
+              "const b=pm.response.json();",
+              "ok(pm.response.code===200&&b.status==='VERSION_CHANGED'&&same(b.settings,JSON.parse(get('ins03Updated'))),'Stale revision fenced');"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Unchanged settings do not increment revision",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "url": "{{baseUrl}}/rest/v1/rpc/set_institute_settings",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{ins03Body}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get('payReady')!=='YES'){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error('Run the full ordered collection after preflight');}",
+              "const s=JSON.parse(pm.variables.get('ins03Original'));const p={target_institute_id:pm.environment.get('ownerAInstituteId'),expected_revision:s.revision,profile_name:s.name,profile_address:'Synthetic INS-03 test address',receipt_brand:{subtitle:'Synthetic <branding>',accent_color:'#123456',show_address:true,show_logo:true},card_brand:{subtitle:'Synthetic class card',accent_color:'#234567',show_address:false,show_logo:true},logo_rgb:'112233'.repeat(1024)};p.expected_revision=JSON.parse(pm.variables.get('ins03Updated')).revision;pm.variables.set('ins03Body',JSON.stringify(p));",
+              "pm.request.headers.remove('Authorization');",
+              "const token=pm.variables.get('payTokenA');if(!token)throw new Error('Missing login token');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+token});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set('payReady','NO');pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const get=k=>pm.variables.get(k),put=(k,v)=>pm.variables.set(k,v);const canon=x=>Array.isArray(x)?x.map(canon):x&&typeof x==='object'?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canon(x[k])])):x;const same=(a,b)=>JSON.stringify(canon(a))===JSON.stringify(canon(b));",
+              "const b=pm.response.json();",
+              "ok(pm.response.code===200&&b.status==='NO_CHANGE'&&same(b.settings,JSON.parse(get('ins03Updated'))),'No-op preserved revision');"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Receipt projection includes only opted-in branding",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "url": "{{baseUrl}}/rest/v1/rpc/get_payment_receipt_document",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{ins03ReceiptBody}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get('payReady')!=='YES'){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error('Run the full ordered collection after preflight');}",
+              "const d=JSON.parse(pm.variables.get('p4Details'))[0];pm.variables.set('ins03ReceiptBody',JSON.stringify({target_institute_id:pm.environment.get('ownerAInstituteId'),target_transaction_id:d.transaction.id}));",
+              "pm.request.headers.remove('Authorization');",
+              "const token=pm.variables.get('payTokenA');if(!token)throw new Error('Missing login token');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+token});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set('payReady','NO');pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const get=k=>pm.variables.get(k),put=(k,v)=>pm.variables.set(k,v);const canon=x=>Array.isArray(x)?x.map(canon):x&&typeof x==='object'?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canon(x[k])])):x;const same=(a,b)=>JSON.stringify(canon(a))===JSON.stringify(canon(b));",
+              "const b=pm.response.json();",
+              "ok(pm.response.code===200&&b.branding.display_address==='Synthetic INS-03 test address'&&b.branding.subtitle==='Synthetic <branding>'&&b.branding.logo_rgb==='112233'.repeat(1024)&&!b.institute.address,'Minimized branded projection');put('ins03Receipt',b.receipt_number);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Download branded HTML receipt",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "url": "{{baseUrl}}/functions/v1/payment-receipt",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{ins03EdgeBody}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get('payReady')!=='YES'){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error('Run the full ordered collection after preflight');}",
+              "const d=JSON.parse(pm.variables.get('p4Details'))[0];pm.variables.set('ins03EdgeBody',JSON.stringify({institute_id:pm.environment.get('ownerAInstituteId'),transaction_id:d.transaction.id,format:'html'}));",
+              "pm.request.headers.remove('Authorization');",
+              "const token=pm.variables.get('payTokenA');if(!token)throw new Error('Missing login token');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+token});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set('payReady','NO');pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const get=k=>pm.variables.get(k),put=(k,v)=>pm.variables.set(k,v);const canon=x=>Array.isArray(x)?x.map(canon):x&&typeof x==='object'?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canon(x[k])])):x;const same=(a,b)=>JSON.stringify(canon(a))===JSON.stringify(canon(b));",
+              "const h=pm.response.text();ok(pm.response.code===200&&pm.response.headers.get('Content-Type').includes('text/html')&&h.includes('Synthetic &lt;branding&gt;')&&h.includes('Institute logo')&&h.includes('Synthetic INS-03 test address')&&h.includes('#123456')&&pm.response.headers.get('Cache-Control').includes('no-store'),'Branded HTML and logo rendered');"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Download branded PDF receipt",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "url": "{{baseUrl}}/functions/v1/payment-receipt",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{ins03EdgeBody}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get('payReady')!=='YES'){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error('Run the full ordered collection after preflight');}",
+              "const d=JSON.parse(pm.variables.get('p4Details'))[0];pm.variables.set('ins03EdgeBody',JSON.stringify({institute_id:pm.environment.get('ownerAInstituteId'),transaction_id:d.transaction.id,format:'pdf'}));",
+              "pm.request.headers.remove('Authorization');",
+              "const token=pm.variables.get('payTokenA');if(!token)throw new Error('Missing login token');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+token});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set('payReady','NO');pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const get=k=>pm.variables.get(k),put=(k,v)=>pm.variables.set(k,v);const canon=x=>Array.isArray(x)?x.map(canon):x&&typeof x==='object'?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canon(x[k])])):x;const same=(a,b)=>JSON.stringify(canon(a))===JSON.stringify(canon(b));",
+              "const pdf=pm.response.text();ok(pm.response.code===200&&pm.response.headers.get('Content-Type').includes('application/pdf')&&pdf.startsWith('%PDF-')&&pdf.includes('0.0667 0.1333 0.2000 rg')&&pm.response.headers.get('Cache-Control').includes('no-store'),'Branded PDF and logo rendered');"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Institute B unchanged",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "url": "{{baseUrl}}/rest/v1/rpc/get_institute_settings",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerBInstituteId}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get('payReady')!=='YES'){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error('Run the full ordered collection after preflight');}",
+              "pm.request.headers.remove('Authorization');",
+              "const token=pm.variables.get('payTokenB');if(!token)throw new Error('Missing login token');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+token});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set('payReady','NO');pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const get=k=>pm.variables.get(k),put=(k,v)=>pm.variables.set(k,v);const canon=x=>Array.isArray(x)?x.map(canon):x&&typeof x==='object'?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canon(x[k])])):x;const same=(a,b)=>JSON.stringify(canon(a))===JSON.stringify(canon(b));",
+              "const b=pm.response.json();",
+              "ok(pm.response.code===200&&same(b,JSON.parse(get('ins03B'))),'Other tenant unchanged');"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Restore original synthetic settings",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "url": "{{baseUrl}}/rest/v1/rpc/set_institute_settings",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{ins03Body}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get('payReady')!=='YES'){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error('Run the full ordered collection after preflight');}",
+              "const s=JSON.parse(pm.variables.get('ins03Original')),u=JSON.parse(pm.variables.get('ins03Updated'));pm.variables.set('ins03Body',JSON.stringify({target_institute_id:s.institute_id,expected_revision:u.revision,profile_name:s.name,profile_address:s.address,receipt_brand:s.receipt_branding,card_brand:s.card_branding,logo_rgb:s.logo_rgb}));",
+              "pm.request.headers.remove('Authorization');",
+              "const token=pm.variables.get('payTokenA');if(!token)throw new Error('Missing login token');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+token});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set('payReady','NO');pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const get=k=>pm.variables.get(k),put=(k,v)=>pm.variables.set(k,v);const canon=x=>Array.isArray(x)?x.map(canon):x&&typeof x==='object'?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canon(x[k])])):x;const same=(a,b)=>JSON.stringify(canon(a))===JSON.stringify(canon(b));",
+              "const b=pm.response.json();",
+              "const s=JSON.parse(get('ins03Original'));ok(pm.response.code===200&&b.status==='UPDATED'&&b.settings.revision===s.revision+2&&b.settings.address===s.address&&b.settings.logo_rgb===s.logo_rgb&&same(b.settings.receipt_branding,s.receipt_branding)&&same(b.settings.card_branding,s.card_branding),'Original content restored; audit revisions retained');"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify restored content",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "url": "{{baseUrl}}/rest/v1/rpc/get_institute_settings",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishableKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_institute_id\": \"{{ownerAInstituteId}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.variables.get('payReady')!=='YES'){pm.execution.setNextRequest(null);pm.execution.skipRequest();throw new Error('Run the full ordered collection after preflight');}",
+              "pm.request.headers.remove('Authorization');",
+              "const token=pm.variables.get('payTokenA');if(!token)throw new Error('Missing login token');pm.request.headers.upsert({key:'Authorization',value:'Bearer '+token});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function ok(v,label){pm.test(label,()=>pm.expect(!!v).to.equal(true));if(!v){pm.variables.set('payReady','NO');pm.execution.setNextRequest(null);throw new Error(label);}}",
+              "const get=k=>pm.variables.get(k),put=(k,v)=>pm.variables.set(k,v);const canon=x=>Array.isArray(x)?x.map(canon):x&&typeof x==='object'?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canon(x[k])])):x;const same=(a,b)=>JSON.stringify(canon(a))===JSON.stringify(canon(b));",
+              "const b=pm.response.json();",
+              "const s=JSON.parse(get('ins03Original'));ok(pm.response.code===200&&b.revision===s.revision+2&&same({...b,revision:s.revision},s),'Original content restored; version advanced');['payTokenA','payTokenB','payTokenS','ins03Body','ins03Original','ins03Updated','ins03B','ins03ReceiptBody','ins03EdgeBody','p4Headers','p4Details'].forEach(k=>pm.variables.unset(k));put('payReady','NO');"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

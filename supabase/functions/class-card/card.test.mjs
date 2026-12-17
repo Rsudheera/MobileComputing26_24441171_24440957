@@ -21,3 +21,11 @@ test("retrieve existing document without client token",async()=>{
  }});
  const r=await h(req({institute_id:id,card_id:id}));assert.equal(r.status,200);assert.match(r.headers.get("cache-control"),/no-store/);
 });
+
+test("optional branding, private logo and escaped address",()=>{
+ const b={institute_name:"Synthetic Institute",subtitle:"<script>Brand</script>",accent_color:"#123456",display_address:"Test <Address>",logo_rgb:"112233".repeat(1024),revision:1};
+ const d={...data,qr_token:token,branding:b};
+ const h=renderHtml(d);assert.ok(h.includes("#123456")&&h.includes("Institute logo")&&h.includes("Test &lt;Address&gt;")&&h.includes("&lt;script&gt;Brand&lt;/script&gt;"));assert.ok(!h.includes("<script>"));
+ const pdf=new TextDecoder().decode(renderPdf(d));assert.ok(pdf.startsWith("%PDF-1.4")&&pdf.includes("0.0667 0.1333 0.2000 rg")&&pdf.includes("54657374203c416464726573733e"));
+ assert.throws(()=>renderHtml({...d,branding:{...b,accent_color:"url(evil)"}}));
+});

@@ -93,3 +93,5 @@ jobs:
         run: node scripts/check-card-postman.mjs
       - name: Validate PAY-06 Postman collection JSON and scripts
         run: node scripts/check-pay06-postman.mjs
+      - name: Validate INS-03 Postman collection
+        run: node scripts/check-ins03-postman.mjs
