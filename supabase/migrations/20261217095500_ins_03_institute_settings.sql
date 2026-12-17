@@ -4,7 +4,7 @@
 create table app_private.institute_document_settings (
  institute_id uuid primary key references public.institutes(id) on delete restrict,
  revision integer not null check(revision between 1 and 999999999),
- logo_rgb text check(logo_rgb is null or (length(logo_rgb)=6144 and logo_rgb ~ '^[0-9a-f]{6144}$')),
+ logo_rgb text check(logo_rgb is null or (length(logo_rgb)=6144 and logo_rgb ~ '^[0-9a-f]+$')),
  updated_at timestamptz not null default clock_timestamp()
 );
 alter table app_private.institute_document_settings enable row level security;
@@ -45,7 +45,7 @@ begin
  if expected_revision is null or expected_revision not between 0 and 999999999 or nm is null or length(nm) not between 1 and 150 or nm ~ '[[:cntrl:]]'
  or addr is null or length(addr) not between 1 and 300 or addr ~ '[[:cntrl:]]'
  or not app_private.valid_document_branding(receipt_brand) or not app_private.valid_document_branding(card_brand)
- or (logo_rgb is not null and (length(logo_rgb)<>6144 or logo_rgb !~ '^[0-9a-f]{6144}$'))
+ or (logo_rgb is not null and (length(logo_rgb)<>6144 or logo_rgb !~ '^[0-9a-f]+$'))
  or (logo_rgb is null and ((receipt_brand->>'show_logo')::boolean or (card_brand->>'show_logo')::boolean)) then
  raise exception 'Invalid institute settings' using errcode='22023',detail='INVALID_INSTITUTE_SETTINGS'; end if;
  prior:=app_private.institute_settings_json(target_institute_id);
