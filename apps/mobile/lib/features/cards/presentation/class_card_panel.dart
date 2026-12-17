@@ -95,7 +95,7 @@ class _ClassCardPanelState extends State<ClassCardPanel>{
     try{
       final result=await widget.source.change(institute,card.id,operation,reason);
       if(!mounted||epoch!=_epoch||widget.instituteId!=institute||
-          widget.obligationId!=obligation)return;
+          widget.obligationId!=obligation){return;}
       setState(()=>_message='${result.action}: version ${result.card.version}. '
         'Refresh history before acting again; never rotate automatically on retry.');
       await _load(keepMessage:true);
