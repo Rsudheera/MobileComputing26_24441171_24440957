@@ -22,11 +22,12 @@ class _ClassCardPanelState extends State<ClassCardPanel>{
        old.obligationId!=widget.obligationId){_epoch++;_load();}
   }
   @override void dispose(){_epoch++;super.dispose();}
-  Future<void> _load({bool more=false})async{
+  Future<void> _load({bool more=false,bool keepMessage=false})async{
     if(more&&(_busy||!_hasMore))return;
     final epoch=more?_epoch:++_epoch;
     if(mounted)setState((){
-      _loading=true;_message=null;
+      _loading=true;
+      if(!keepMessage){_message=null;}
       if(!more){_cards.clear();_beforeVersion=null;_hasMore=false;}
     });
     try{
@@ -57,17 +58,19 @@ class _ClassCardPanelState extends State<ClassCardPanel>{
       'Existing cards may already have been automatically issued. '
       'This action does not record another payment.'))return;
     if(!mounted)return;
+    final epoch=_epoch;
+    final institute=widget.instituteId,obligation=widget.obligationId;
     setState(()=>_busy=true);
     try{
-      final result=await widget.source.issue(widget.instituteId,widget.obligationId);
-      if(!mounted)return;
+      final result=await widget.source.issue(institute,obligation);
+      if(!mounted||epoch!=_epoch||widget.instituteId!=institute||widget.obligationId!=obligation)return;
       setState(()=>_message='${result.action}: card version ${result.card.version}. '
         'Use authorized card-document retrieval for secure QR access. '
         'No raw token is retained in this screen.');
-      await _load();
+      await _load(keepMessage:true);
     }catch(e){
-      if(mounted)setState(()=>_message='${cardError(e)} No automatic replacement was attempted.');
-    }finally{if(mounted)setState(()=>_busy=false);}
+      if(mounted&&epoch==_epoch)setState(()=>_message='${cardError(e)} No automatic replacement was attempted.');
+    }finally{if(mounted&&epoch==_epoch)setState(()=>_busy=false);}
   }
   Future<void> _change(ClassCard card,String operation)async{
     if(_busy||_loading||card.status!='ACTIVE')return;
@@ -82,16 +85,18 @@ class _ClassCardPanelState extends State<ClassCardPanel>{
       'Card v${card.version} will be ${operation=='REPLACE'?'invalidated and replaced':'revoked permanently'}. '
       'Reason: $reason. This action does not reverse a payment.'))return;
     if(!mounted)return;
+    final epoch=_epoch;
+    final institute=widget.instituteId;
     setState(()=>_busy=true);
     try{
-      final result=await widget.source.change(widget.instituteId,card.id,operation,reason);
-      if(!mounted)return;
+      final result=await widget.source.change(institute,card.id,operation,reason);
+      if(!mounted||epoch!=_epoch||widget.instituteId!=institute)return;
       setState(()=>_message='${result.action}: version ${result.card.version}. '
         'Refresh history before acting again; never rotate automatically on retry.');
       await _load();
     }catch(e){
-      if(mounted)setState(()=>_message='${cardError(e)} Reconcile the original card version before retrying.');
-    }finally{if(mounted)setState(()=>_busy=false);}
+      if(mounted&&epoch==_epoch)setState(()=>_message='${cardError(e)} Reconcile the original card version before retrying.');
+    }finally{if(mounted&&epoch==_epoch)setState(()=>_busy=false);}
   }
   @override Widget build(BuildContext context)=>Card(child:Padding(
     padding:const EdgeInsets.all(12),child:Column(
