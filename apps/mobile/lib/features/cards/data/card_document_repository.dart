@@ -11,7 +11,7 @@ String? cardFilename(String? disposition,String format,String cardId){
   final m=RegExp(r'filename="([^"]+)"').firstMatch(disposition??'');
   final name=m?.group(1);
   if(name==null||!_cardFilePattern.hasMatch(name)||
-     name!='class-card-${cardId.toLowerCase()}.$format')return null;
+     name!='class-card-${cardId.toLowerCase()}.$format'){return null;}
   return name;
 }
 class CardDocument {
@@ -72,7 +72,7 @@ class CardDocumentRepository implements CardDocumentSource{
       'target_institute_id':institute,'target_card_id':card});
     final token=data['qr_token'];
     if(data['status']!='RECOVERED'||data['card_id']!=card||token is! String||
-        !isCardToken(token))throw const CardDocumentError('Card token is unavailable.');
+        !isCardToken(token)){throw const CardDocumentError('Card token is unavailable.');}
     return token; // Caller keeps this in ephemeral widget state only.
   }
   @override
