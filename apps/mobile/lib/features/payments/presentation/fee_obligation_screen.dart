@@ -1,3 +1,5 @@
+import 'package:tuition_mobile_app/features/cards/data/class_card_repository.dart';
+import 'package:tuition_mobile_app/features/cards/presentation/class_card_panel.dart';
 import '../data/payment_history_repository.dart';
 import '../data/payment_receipt_repository.dart';
 import 'payment_history_screen.dart';
@@ -13,13 +15,14 @@ class FeeObligationScreen extends StatefulWidget {
   const FeeObligationScreen({super.key,required this.source,
     required this.instituteId,required this.timezone,
     this.cashSource,this.intentStore,this.accountId,this.collectorId,
-    this.historySource,this.receiptSource});
+    this.historySource,this.receiptSource,this.cardSource});
   final FeeObligationSource source;
   final String instituteId,timezone;
   final CashPaymentSource? cashSource;
   final CashIntentStore? intentStore;
   final PaymentHistorySource? historySource;
   final PaymentReceiptSource? receiptSource;
+  final ClassCardSource? cardSource;
   final String? accountId,collectorId;
   @override
   State<FeeObligationScreen> createState()=>_FeeObligationScreenState();
@@ -236,6 +239,13 @@ class _FeeObligationScreenState extends State<FeeObligationScreen>{
                   CheckboxListTile(value:_selectedPaymentIds.contains(entry.id),
                     title:const Text('Select for full cash payment'),
                     onChanged:(v)=>_toggleCash(entry,v??false),controlAffinity:ListTileControlAffinity.leading),
+                if(entry.settlement=='PAID'&&widget.cardSource!=null)
+                  ExpansionTile(title:const Text('QR card management'),
+                    children:[ClassCardPanel(
+                      key:ValueKey('card-${widget.instituteId}-${entry.id}'),
+                      source:widget.cardSource!,instituteId:widget.instituteId,
+                      obligationId:entry.id,
+                      studentLabel:entry.studentName,classLabel:entry.className)]),
                 Wrap(spacing:4,children:[
                   TextButton(onPressed:()=>_scopeStudent(entry),
                     child:const Text('Filter to student')),

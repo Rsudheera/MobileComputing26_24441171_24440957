@@ -1,3 +1,4 @@
+import 'package:tuition_mobile_app/features/cards/data/class_card_repository.dart';
 import 'package:tuition_mobile_app/features/payments/data/payment_history_repository.dart';
 import 'package:tuition_mobile_app/features/payments/data/payment_receipt_repository.dart';
 import 'package:tuition_mobile_app/features/payments/data/cash_payment_repository.dart';
@@ -68,6 +69,8 @@ class _InstituteShellState extends State<InstituteShell> {
   late final CashPaymentSource? _cashSource = widget.classSource is ClassRepository
       ? CashPaymentRepository((widget.classSource as ClassRepository).client) : null;
   final CashIntentStore _cashStore = SecureCashIntentStore();
+  late final ClassCardSource? _cardSource = widget.classSource is ClassRepository
+      ? ClassCardRepository((widget.classSource as ClassRepository).client) : null;
   late final PaymentHistorySource? _historySource = widget.classSource is ClassRepository
       ? PaymentHistoryRepository((widget.classSource as ClassRepository).client) : null;
   late final PaymentReceiptSource? _receiptSource = widget.classSource is ClassRepository
@@ -181,6 +184,7 @@ class _InstituteShellState extends State<InstituteShell> {
         source: _obligationSource,instituteId: institute.id,timezone: institute.timezone,
         cashSource:_cashSource,intentStore:_cashStore,
         historySource:_historySource,receiptSource:_receiptSource,
+        cardSource:_cardSource,
         accountId:widget.classSource is ClassRepository
           ? (widget.classSource as ClassRepository).client.auth.currentUser?.id : null,
         collectorId:institute.membershipId);
