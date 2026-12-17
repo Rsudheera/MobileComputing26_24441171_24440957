@@ -93,3 +93,11 @@ test("unsupported PDF text returns explicit fallback status",async()=>{
  const handler=createHandler({baseUrl:"https://project.invalid",apiKey:"anon-test",fetchImpl:()=>new Response(JSON.stringify({...sample,student:{name:"සිසු",code:"X"}}))});
  const res=await handler(req());assert.equal(res.status,422);assert.equal((await res.json()).code,"PDF_TEXT_UNSUPPORTED_USE_HTML");
 });
+
+test("optional branding, private logo and escaped address",()=>{
+ const b={institute_name:"Synthetic Institute",subtitle:"<script>Brand</script>",accent_color:"#123456",display_address:"Test <Address>",logo_rgb:"112233".repeat(1024),revision:1};
+ const d={...sample,branding:b};
+ const h=renderHtml(d);assert.ok(h.includes("#123456")&&h.includes("Institute logo")&&h.includes("Test &lt;Address&gt;")&&h.includes("&lt;script&gt;Brand&lt;/script&gt;"));assert.ok(!h.includes("<script>"));
+ const pdf=new TextDecoder().decode(renderPdf(d));assert.ok(pdf.startsWith("%PDF-1.4")&&pdf.includes("0.0667 0.1333 0.2000 rg")&&pdf.includes("54657374203c416464726573733e"));
+ assert.throws(()=>renderHtml({...d,branding:{...b,accent_color:"url(evil)"}}));
+});
