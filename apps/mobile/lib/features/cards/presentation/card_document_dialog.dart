@@ -104,7 +104,7 @@ class _CardDocumentDialogState extends State<CardDocumentDialog>{
   Future<void> _requestEmail()async{
     if(!await _confirm('Request card email?',
       'This currently uses a SIMULATION ONLY outbox. '
-      'No real email delivery will occur. The backend verifies recipient permission.'))return;
+      'No real email delivery will occur. The backend verifies recipient permission.')){return;}
     if(!_current){return;}
     _emailRequestId??=const Uuid().v4();
     await _perform((epoch)async{
@@ -120,7 +120,7 @@ class _CardDocumentDialogState extends State<CardDocumentDialog>{
     if(!await _confirm('Authorize manual WhatsApp share?',
       'Select and verify the permitted CARD/WhatsApp recipient before continuing. '
       'The server verifies permission but cannot ensure that you choose the right '
-      'recipient in the device sharing dialog. Authorization does NOT confirm delivery.'))return;
+      'recipient in the device sharing dialog. Authorization does NOT confirm delivery.')){return;}
     if(!_current){return;}
     _shareRequestId??=const Uuid().v4();
     await _perform((epoch)async{
