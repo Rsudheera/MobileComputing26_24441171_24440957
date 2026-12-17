@@ -24,6 +24,10 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen>{
   String? _message;
   int _epoch=0;
   String get _now=>historyDate(tz.TZDateTime.now(tz.getLocation(widget.timezone)));
+  String _local(String iso){
+    final date=tz.TZDateTime.from(DateTime.parse(iso).toUtc(),tz.getLocation(widget.timezone));
+    return '${historyDate(date)} ${date.hour.toString().padLeft(2,'0')}:${date.minute.toString().padLeft(2,'0')}';
+  }
   @override void initState(){
     super.initState();tzdata.initializeTimeZones();
     final today=DateTime.parse(_now);
@@ -135,7 +139,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen>{
             for(final item in _rows)Card(child:Column(children:[
               ListTile(title:Text('${item.receipt} · LKR ${item.amount}'),
                 subtitle:Text('${item.studentCode} · ${item.studentName}\n'
-                  '${item.collectedAt} · ${item.allocationCount} fee allocation(s)'),
+                  '${_local(item.collectedAt)} · ${item.allocationCount} fee allocation(s)'),
                 isThreeLine:true,
                 onTap:()=>_open(item),
                 trailing:const Icon(Icons.receipt_long_outlined)),
@@ -221,6 +225,7 @@ class _PaymentReceiptPanelState extends State<PaymentReceiptPanel>{
           if(snapshot.hasError||!snapshot.hasData)return Text(paymentHistoryError(
             snapshot.error??StateError('Missing receipt')));
           final data=snapshot.requireData;
+          if(!widget.isCurrent())return const Text('Receipt context changed. Close this window.');
           return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
             Text(data.receipt,style:Theme.of(context).textTheme.titleMedium),
             Text('${data.studentCode} · ${data.studentName}'),

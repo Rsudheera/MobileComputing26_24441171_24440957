@@ -1,3 +1,4 @@
+import 'package:tuition_mobile_app/core/config/env.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:http/http.dart' as http;
@@ -50,9 +51,9 @@ class PaymentReceiptRepository implements PaymentReceiptSource{
     final user=client.auth.currentUser?.id;
     final jwt=client.auth.currentSession?.accessToken;
     if(user==null||jwt==null)throw const ReceiptDocumentException('Sign in before downloading.');
-    final uri=Uri.parse('${client.supabaseUrl}/functions/v1/payment-receipt');
+    final uri=Uri.parse('${Env.supabaseUrl}/functions/v1/payment-receipt');
     final response=await _http.post(uri,headers:{
-      'Authorization':'Bearer $jwt','apikey':client.supabaseKey,
+      'Authorization':'Bearer $jwt','apikey':Env.supabasePublishableKey,
       'Content-Type':'application/json','Accept':format=='pdf'?'application/pdf':'text/html',
     },body:jsonEncode({'institute_id':institute,'transaction_id':transactionId,'format':format}));
     if(client.auth.currentUser?.id!=user||client.auth.currentSession?.accessToken!=jwt){
