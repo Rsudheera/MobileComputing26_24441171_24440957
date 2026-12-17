@@ -1,3 +1,6 @@
+import '../data/cash_payment_repository.dart';
+import '../data/cash_intent_store.dart';
+import 'cash_payment_panel.dart';
 import 'package:flutter/material.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
@@ -5,9 +8,13 @@ import '../data/fee_obligation_repository.dart';
 
 class FeeObligationScreen extends StatefulWidget {
   const FeeObligationScreen({super.key,required this.source,
-    required this.instituteId,required this.timezone});
+    required this.instituteId,required this.timezone,
+    this.cashSource,this.intentStore,this.accountId,this.collectorId});
   final FeeObligationSource source;
   final String instituteId,timezone;
+  final CashPaymentSource? cashSource;
+  final CashIntentStore? intentStore;
+  final String? accountId,collectorId;
   @override
   State<FeeObligationScreen> createState()=>_FeeObligationScreenState();
 }
@@ -17,6 +24,9 @@ class _FeeObligationScreenState extends State<FeeObligationScreen>{
   String? _studentId,_classId,_nextDueDate,_nextId;
   late Future<ObligationPage> _future;
   final _items=<ObligationEntry>[];
+  final _selectedPaymentIds=<String>{};
+  String? _selectedPaymentStudent;
+  String _selectionMessage='';
   bool _hasMore=false,_loadingMore=false;
   int _epoch=0;
   String get _currentMonth {
@@ -36,9 +46,11 @@ class _FeeObligationScreenState extends State<FeeObligationScreen>{
   void didUpdateWidget(covariant FeeObligationScreen old){
     super.didUpdateWidget(old);
     if(old.instituteId!=widget.instituteId||old.source!=widget.source||
-        old.timezone!=widget.timezone){
+        old.timezone!=widget.timezone||old.accountId!=widget.accountId||
+        old.collectorId!=widget.collectorId){
       _from=_currentMonth;_to=billingMonthAfter(_from,1);
       _filter='ALL';_studentId=null;_classId=null;_message='';
+      _selectedPaymentIds.clear();_selectedPaymentStudent=null;
       _refresh();
     }
   }
@@ -47,6 +59,7 @@ class _FeeObligationScreenState extends State<FeeObligationScreen>{
   void _refresh(){
     final epoch=++_epoch;
     _items.clear();_nextDueDate=null;_nextId=null;
+    _selectedPaymentIds.clear();_selectedPaymentStudent=null;_selectionMessage='';
     _hasMore=false;_loadingMore=false;_message='';
     _future=widget.source.load(widget.instituteId,_query).then((page){
       if(!mounted||epoch!=_epoch){throw StateError('Stale fee request');}
@@ -101,6 +114,25 @@ class _FeeObligationScreenState extends State<FeeObligationScreen>{
       if(mounted&&epoch==_epoch){setState(()=>_loadingMore=false);}
     }
   }
+  void _toggleCash(ObligationEntry entry,bool checked){
+    if(!entry.canCollect){return;}
+    if(checked&&_selectedPaymentStudent!=null&&_selectedPaymentStudent!=entry.studentId){
+      setState(()=>_selectionMessage='One cash payment can contain obligations for only one student.');
+      return;
+    }
+    if(checked&&_selectedPaymentIds.length>=50){
+      setState(()=>_selectionMessage='Select no more than 50 obligations per payment.');
+      return;
+    }
+    setState((){
+      if(checked){_selectedPaymentIds.add(entry.id);_selectedPaymentStudent=entry.studentId;}
+      else{
+        _selectedPaymentIds.remove(entry.id);
+        if(_selectedPaymentIds.isEmpty){_selectedPaymentStudent=null;}
+      }
+      _selectionMessage='';
+    });
+  }
   @override
   Widget build(BuildContext context)=>Center(child:ConstrainedBox(
     constraints:const BoxConstraints(maxWidth:920),
@@ -113,7 +145,7 @@ class _FeeObligationScreenState extends State<FeeObligationScreen>{
       ]),
       const Text('Ledger-derived balances for generated obligations only. '
         'No issued obligation does not prove the student owes nothing. '
-        'Cash collection will be added in MOB-13.3.'),
+        'Cash collection is online-only and must be confirmed from a current quote.'),
       Wrap(spacing:8,runSpacing:4,children:[
         OutlinedButton(onPressed:()=>_selectMonth(start:true),
           child:Text('From: $_from')),
@@ -136,6 +168,7 @@ class _FeeObligationScreenState extends State<FeeObligationScreen>{
             onDeleted:(){_classId=null;_refresh();}),
         ]),
       if(_message.isNotEmpty)Text(_message),
+      if(_selectionMessage.isNotEmpty)Text(_selectionMessage),
       FutureBuilder<ObligationPage>(future:_future,builder:(context,snapshot){
         if(snapshot.connectionState!=ConnectionState.done){
           return const Center(child:CircularProgressIndicator());
@@ -160,6 +193,13 @@ class _FeeObligationScreenState extends State<FeeObligationScreen>{
           Text('${summary.paidCount} paid · ${summary.outstandingCount} unpaid · '
             '${summary.zeroCount} zero-fee · ${summary.overdueCount} overdue'),
           const SizedBox(height:12),
+          if(widget.cashSource!=null&&widget.intentStore!=null&&
+              widget.accountId!=null&&widget.collectorId!=null)
+            CashPaymentPanel(source:widget.cashSource!,store:widget.intentStore!,
+              accountId:widget.accountId!,instituteId:widget.instituteId,
+              collectorId:widget.collectorId!,studentId:_selectedPaymentStudent,
+              obligationIds:_selectedPaymentIds.toList()..sort(),
+              onCommitted:_refresh),
           if(_items.isEmpty)const Text('No issued obligations match these filters.'),
           for(final entry in _items)
             Card(child:Padding(padding:const EdgeInsets.all(8),child:Column(
@@ -171,6 +211,10 @@ class _FeeObligationScreenState extends State<FeeObligationScreen>{
                 Text('Due: ${entry.dueDate} · ${entry.settlement} · ${entry.dueStatus}'),
                 Text('Fee: LKR ${entry.amount} · Paid: LKR ${entry.paid}'),
                 Text('Outstanding: LKR ${entry.outstanding}'),
+                if(entry.canCollect&&widget.cashSource!=null)
+                  CheckboxListTile(value:_selectedPaymentIds.contains(entry.id),
+                    title:const Text('Select for full cash payment'),
+                    onChanged:(v)=>_toggleCash(entry,v??false),controlAffinity:ListTileControlAffinity.leading),
                 Wrap(spacing:4,children:[
                   TextButton(onPressed:()=>_scopeStudent(entry),
                     child:const Text('Filter to student')),

@@ -1,3 +1,5 @@
+import 'package:tuition_mobile_app/features/payments/data/cash_payment_repository.dart';
+import 'package:tuition_mobile_app/features/payments/data/cash_intent_store.dart';
 import 'package:tuition_mobile_app/features/payments/data/fee_obligation_repository.dart';
 import 'package:tuition_mobile_app/features/payments/presentation/fee_obligation_screen.dart';
 import 'package:tuition_mobile_app/features/payments/data/monthly_fee_repository.dart';
@@ -61,6 +63,9 @@ class _InstituteShellState extends State<InstituteShell> {
       ? MonthlyFeeRepository((widget.classSource as ClassRepository).client) : null;
   late final FeeObligationSource? _obligationSource = widget.classSource is ClassRepository
       ? FeeObligationRepository((widget.classSource as ClassRepository).client) : null;
+  late final CashPaymentSource? _cashSource = widget.classSource is ClassRepository
+      ? CashPaymentRepository((widget.classSource as ClassRepository).client) : null;
+  final CashIntentStore _cashStore = SecureCashIntentStore();
   bool _showTeachers = false;
   late final TeacherSource? _teacherSource = widget.classSource is ClassRepository
       ? TeacherRepository((widget.classSource as ClassRepository).client) : null;
@@ -167,7 +172,11 @@ class _InstituteShellState extends State<InstituteShell> {
     if (_selected == InstituteDestination.payments && _obligationSource != null &&
         institute.hasPermission('PAYMENT_RECORD')) {
       return FeeObligationScreen(key: ValueKey('payments-${institute.id}'),
-        source: _obligationSource,instituteId: institute.id,timezone: institute.timezone);
+        source: _obligationSource,instituteId: institute.id,timezone: institute.timezone,
+        cashSource:_cashSource,intentStore:_cashStore,
+        accountId:widget.classSource is ClassRepository
+          ? (widget.classSource as ClassRepository).client.auth.currentUser?.id : null,
+        collectorId:institute.membershipId);
     }
     if (_selected == InstituteDestination.classes && widget.classSource != null) {
       return ClassScreen(key: ValueKey(institute.id), source: widget.classSource!,
