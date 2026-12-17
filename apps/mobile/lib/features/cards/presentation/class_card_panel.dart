@@ -93,7 +93,7 @@ class _ClassCardPanelState extends State<ClassCardPanel>{
       if(!mounted||epoch!=_epoch||widget.instituteId!=institute)return;
       setState(()=>_message='${result.action}: version ${result.card.version}. '
         'Refresh history before acting again; never rotate automatically on retry.');
-      await _load();
+      await _load(keepMessage:true);
     }catch(e){
       if(mounted&&epoch==_epoch)setState(()=>_message='${cardError(e)} Reconcile the original card version before retrying.');
     }finally{if(mounted&&epoch==_epoch)setState(()=>_busy=false);}
