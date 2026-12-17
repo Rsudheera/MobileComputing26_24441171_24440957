@@ -70,7 +70,11 @@ class _ClassCardPanelState extends State<ClassCardPanel>{
       await _load(keepMessage:true);
     }catch(e){
       if(mounted&&epoch==_epoch)setState(()=>_message='${cardError(e)} No automatic replacement was attempted.');
-    }finally{if(mounted&&epoch==_epoch)setState(()=>_busy=false);}
+    }finally{
+      if(mounted&&widget.instituteId==institute&&widget.obligationId==obligation){
+        setState(()=>_busy=false);
+      }
+    }
   }
   Future<void> _change(ClassCard card,String operation)async{
     if(_busy||_loading||card.status!='ACTIVE')return;
@@ -86,7 +90,7 @@ class _ClassCardPanelState extends State<ClassCardPanel>{
       'Reason: $reason. This action does not reverse a payment.')){return;}
     if(!mounted)return;
     final epoch=_epoch;
-    final institute=widget.instituteId;
+    final institute=widget.instituteId,obligation=widget.obligationId;
     setState(()=>_busy=true);
     try{
       final result=await widget.source.change(institute,card.id,operation,reason);
