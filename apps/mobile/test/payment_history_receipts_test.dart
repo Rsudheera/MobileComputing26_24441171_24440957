@@ -30,7 +30,8 @@ void main(){
   test('collection date range is exclusive and bounded to 366 days',(){
     expect(validHistoryRange('2026-12-01','2027-01-01'),isTrue);
     expect(validHistoryRange('2026-12-01','2026-12-01'),isFalse);
-    expect(validHistoryRange('2025-01-01','2026-01-02'),isFalse);
+    expect(validHistoryRange('2025-01-01','2026-01-02'),isTrue); // 366 days
+    expect(validHistoryRange('2025-01-01','2026-01-03'),isFalse); // 367 days
     expect(validHistoryRange('2026-02-30','2026-03-01'),isFalse);
   });
   test('history totals are server-wide, not sum of first page',(){
