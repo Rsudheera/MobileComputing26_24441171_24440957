@@ -1,4 +1,4 @@
-import 'package:htmltopdfwidgets/htmltopdfwidgets.dart';
+import 'package:htmltopdfwidgets/htmltopdfwidgets.dart' as html_pdf;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'dart:convert';
@@ -185,7 +185,7 @@ class _PaymentReceiptPanelState extends State<PaymentReceiptPanel>{
       if(html){
         // The backend supplies escaped script-free HTML. Render through system fonts.
         final pdf=pw.Document();
-        final widgets=await HTMLToPdf().convert(utf8.decode(bytes));
+        final widgets=await html_pdf.HTMLToPdf().convert(utf8.decode(bytes));
         pdf.addPage(pw.MultiPage(pageFormat:PdfPageFormat.a4,
           build:(context)=>widgets));
         bytes=await pdf.save();
