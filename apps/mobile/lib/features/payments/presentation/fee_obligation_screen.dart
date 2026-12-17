@@ -1,3 +1,4 @@
+import 'package:tuition_mobile_app/features/cards/data/card_document_repository.dart';
 import 'package:tuition_mobile_app/features/cards/data/class_card_repository.dart';
 import 'package:tuition_mobile_app/features/cards/presentation/class_card_panel.dart';
 import '../data/payment_history_repository.dart';
@@ -15,7 +16,8 @@ class FeeObligationScreen extends StatefulWidget {
   const FeeObligationScreen({super.key,required this.source,
     required this.instituteId,required this.timezone,
     this.cashSource,this.intentStore,this.accountId,this.collectorId,
-    this.historySource,this.receiptSource,this.cardSource});
+    this.historySource,this.receiptSource,this.cardSource,
+    this.cardDocumentSource,this.canNotifyCards=false});
   final FeeObligationSource source;
   final String instituteId,timezone;
   final CashPaymentSource? cashSource;
@@ -23,6 +25,8 @@ class FeeObligationScreen extends StatefulWidget {
   final PaymentHistorySource? historySource;
   final PaymentReceiptSource? receiptSource;
   final ClassCardSource? cardSource;
+  final CardDocumentSource? cardDocumentSource;
+  final bool canNotifyCards;
   final String? accountId,collectorId;
   @override
   State<FeeObligationScreen> createState()=>_FeeObligationScreenState();
@@ -244,6 +248,7 @@ class _FeeObligationScreenState extends State<FeeObligationScreen>{
                     children:[ClassCardPanel(
                       key:ValueKey('card-${widget.instituteId}-${entry.id}'),
                       source:widget.cardSource!,instituteId:widget.instituteId,
+                      documents:widget.cardDocumentSource,canNotify:widget.canNotifyCards,
                       obligationId:entry.id,
                       studentLabel:entry.studentName,classLabel:entry.className)]),
                 Wrap(spacing:4,children:[

@@ -1,12 +1,17 @@
+import '../data/card_document_repository.dart';
+import 'card_document_dialog.dart';
 import 'package:flutter/material.dart';
 import '../data/class_card_repository.dart';
 
 /// Management only. QR tokens are intentionally never persisted in this slice.
 class ClassCardPanel extends StatefulWidget{
   const ClassCardPanel({super.key,required this.source,required this.instituteId,
-    required this.obligationId,required this.studentLabel,required this.classLabel});
+    required this.obligationId,required this.studentLabel,required this.classLabel,
+    this.documents,this.canNotify=false});
   final ClassCardSource source;
   final String instituteId,obligationId,studentLabel,classLabel;
+  final CardDocumentSource? documents;
+  final bool canNotify;
   @override State<ClassCardPanel> createState()=>_ClassCardPanelState();
 }
 class _ClassCardPanelState extends State<ClassCardPanel>{
@@ -107,12 +112,23 @@ class _ClassCardPanelState extends State<ClassCardPanel>{
       }
     }
   }
+  Future<void> _openDocument(ClassCard card)async{
+    final institute=widget.instituteId,obligation=widget.obligationId;
+    final epoch=_epoch;
+    if(widget.documents==null||card.status!='ACTIVE')return;
+    await showDialog<void>(context:context,builder:(ctx)=>CardDocumentDialog(
+      source:widget.documents!,instituteId:institute,cardId:card.id,
+      canNotify:widget.canNotify,
+      isCurrent:()=>mounted&&epoch==_epoch&&widget.instituteId==institute&&
+        widget.obligationId==obligation));
+  }
   @override Widget build(BuildContext context)=>Card(child:Padding(
     padding:const EdgeInsets.all(12),child:Column(
       crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         Text('QR card lifecycle',style:Theme.of(context).textTheme.titleLarge),
         Text('${widget.studentLabel} · ${widget.classLabel}'),
-        const Text('Management only. Document download, secure QR display and permitted sharing follow in MOB-14.2.'),
+        const Text('Authorized QR display and private documents are available for active cards. ' 
+          'Delivery status is never proof of actual email or WhatsApp delivery.'),
         if(_message!=null)Text(_message!),
         if(_loading||_busy)const LinearProgressIndicator(),
         Row(children:[
@@ -128,6 +144,7 @@ class _ClassCardPanelState extends State<ClassCardPanel>{
           subtitle:Text('Issued: ${card.issuedAt}'
             '${card.reason==null?'':' · Reason: ${card.reason}'}'),
           isThreeLine:false,
+          onTap:card.status=='ACTIVE'&&widget.documents!=null?()=>_openDocument(card):null,
           trailing:card.status=='ACTIVE'&&_cards.first.id==card.id?PopupMenuButton<String>(
             enabled:!_busy,
             tooltip:'Card actions',
@@ -138,6 +155,9 @@ class _ClassCardPanelState extends State<ClassCardPanel>{
             ],
           ):null,
         ),
+        if(_cards.isNotEmpty&&_cards.first.status=='ACTIVE'&&widget.documents!=null)
+          TextButton.icon(onPressed:_busy||_loading?null:()=>_openDocument(_cards.first),
+            icon:const Icon(Icons.qr_code),label:const Text('View / download active card')),
         if(_hasMore)TextButton(onPressed:_loading||_busy?null:()=>_load(more:true),
           child:const Text('Older card versions')),
       ])));
