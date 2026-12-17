@@ -7,7 +7,8 @@ plugins {
 
 android {
     namespace = "com.tuitionapp.tuition_mobile_app"
-    compileSdk = flutter.compileSdkVersion
+    // CameraX 1.6 requires Android API 36; do not change targetSdk implicitly.
+    compileSdk = 36
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
