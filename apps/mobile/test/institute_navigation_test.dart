@@ -15,8 +15,18 @@ void main() {
     expect(visibleDestinations(member()), [
       InstituteDestination.home, InstituteDestination.classes, InstituteDestination.more,
     ]);
+    // QR session validation requires ATTENDANCE_RECORD, not payment access.
     expect(visibleDestinations(member(grants: {'PAYMENT_RECORD'})),
-      containsAll([InstituteDestination.payments, InstituteDestination.scan]));
+      contains(InstituteDestination.payments));
+    expect(visibleDestinations(member(grants: {'PAYMENT_RECORD'})),
+      isNot(contains(InstituteDestination.scan)));
+    expect(visibleDestinations(member(grants: {'ATTENDANCE_RECORD'})),
+      contains(InstituteDestination.scan));
+    expect(visibleDestinations(member(grants: {'ATTENDANCE_RECORD'})),
+      isNot(contains(InstituteDestination.payments)));
+    expect(visibleDestinations(member(grants: {
+      'PAYMENT_RECORD', 'ATTENDANCE_RECORD',
+    })), containsAll([InstituteDestination.payments, InstituteDestination.scan]));
     expect(visibleDestinations(member(grants: {'ENROLMENT_MANAGE'})),
       contains(InstituteDestination.students));
   });
