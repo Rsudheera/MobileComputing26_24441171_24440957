@@ -20,12 +20,21 @@ class CardDocumentDialog extends StatefulWidget{
   final bool Function() isCurrent;
   @override State<CardDocumentDialog> createState()=>_CardDocumentDialogState();
 }
-class _CardDocumentDialogState extends State<CardDocumentDialog>{
+class _CardDocumentDialogState extends State<CardDocumentDialog> with WidgetsBindingObserver{
   String? _token,_message,_emailRequestId,_shareRequestId;
   CardEmailStatus? _email;
   bool _busy=false,_fallback=false;
   int _epoch=0;
   bool get _current=>mounted&&widget.isCurrent();
+  @override void initState(){
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+  @override void didChangeAppLifecycleState(AppLifecycleState state){
+    if(state!=AppLifecycleState.resumed && mounted && _token!=null){
+      setState(()=>_token=null);
+    }
+  }
   @override void didUpdateWidget(covariant CardDocumentDialog old){
     super.didUpdateWidget(old);
     if(old.cardId!=widget.cardId||old.instituteId!=widget.instituteId||
@@ -35,6 +44,7 @@ class _CardDocumentDialogState extends State<CardDocumentDialog>{
     }
   }
   @override void dispose(){
+    WidgetsBinding.instance.removeObserver(this);
     _epoch++;_token=null;_emailRequestId=null;_shareRequestId=null;
     super.dispose();
   }
