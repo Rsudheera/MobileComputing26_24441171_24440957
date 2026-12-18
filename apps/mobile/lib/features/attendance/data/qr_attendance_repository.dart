@@ -55,6 +55,8 @@ class QrAttendanceResult {
           row['id'] is! String ||
           row['student_id'] is! String ||
           row['recorded_at'] is! String ||
+          row['recorded_by_membership_id'] is! String ||
+          (status == 'RECORDED' && row['card_id'] is! String) ||
           json['student_code'] is! String ||
           json['student_name'] is! String) {
         throw const FormatException('Attendance did not match selected session');

@@ -88,6 +88,7 @@ class _QrSessionScanScreenState extends State<QrSessionScanScreen>
     unawaited(_camera.stop().catchError((Object _) {}));
   }
   Future<void> _refreshClasses()async{
+    _stop();
     final epoch=++_epoch;
     setState((){
       _loading=true;_result=null;_attendance=null;_recordMode=false;
