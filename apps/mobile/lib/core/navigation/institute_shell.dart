@@ -1,3 +1,5 @@
+import 'package:tuition_mobile_app/features/cards/data/card_validation_repository.dart';
+import 'package:tuition_mobile_app/features/cards/presentation/qr_session_scan_screen.dart';
 import 'package:tuition_mobile_app/features/cards/data/card_document_repository.dart';
 import 'package:tuition_mobile_app/features/cards/data/class_card_repository.dart';
 import 'package:tuition_mobile_app/features/payments/data/payment_history_repository.dart';
@@ -70,6 +72,8 @@ class _InstituteShellState extends State<InstituteShell> {
   late final CashPaymentSource? _cashSource = widget.classSource is ClassRepository
       ? CashPaymentRepository((widget.classSource as ClassRepository).client) : null;
   final CashIntentStore _cashStore = SecureCashIntentStore();
+  late final CardValidationSource? _validationSource = widget.classSource is ClassRepository
+      ? CardValidationRepository((widget.classSource as ClassRepository).client) : null;
   late final CardDocumentSource? _cardDocumentSource = widget.classSource is ClassRepository
       ? CardDocumentRepository((widget.classSource as ClassRepository).client) : null;
   late final ClassCardSource? _cardSource = widget.classSource is ClassRepository
@@ -180,6 +184,20 @@ class _InstituteShellState extends State<InstituteShell> {
         enrolmentSource: _enrolmentSource, classSource: widget.classSource,
         timezone: institute.timezone,
         monthlyFeeSource: institute.hasPermission('PAYMENT_RECORD')?_monthlyFeeSource:null);
+    }
+    if (_selected == InstituteDestination.scan &&
+        institute.hasPermission('ATTENDANCE_RECORD') &&
+        widget.classSource != null && _sessionSource != null &&
+        _validationSource != null) {
+      return QrSessionScanScreen(
+        key:ValueKey('scan-${institute.id}-${widget.email}-${institute.membershipId}'),
+        instituteId:institute.id,timezone:institute.timezone,
+        classSource:widget.classSource!,sessionSource:_sessionSource,
+        validationSource:_validationSource,
+        accountId:widget.classSource is ClassRepository
+          ? ((widget.classSource as ClassRepository).client.auth.currentUser?.id ?? '')
+          : '',
+      );
     }
     if (_selected == InstituteDestination.payments && _obligationSource != null &&
         institute.hasPermission('PAYMENT_RECORD')) {

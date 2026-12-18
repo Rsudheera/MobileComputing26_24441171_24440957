@@ -19,7 +19,6 @@ List<InstituteDestination> visibleDestinations(InstituteContext institute) => [
   InstituteDestination.classes,
   if (institute.hasPermission('ENROLMENT_MANAGE')) InstituteDestination.students,
   if (institute.hasPermission('PAYMENT_RECORD')) InstituteDestination.payments,
-  if (institute.hasPermission('ATTENDANCE_RECORD') ||
-      institute.hasPermission('PAYMENT_RECORD')) InstituteDestination.scan,
+  if (institute.hasPermission('ATTENDANCE_RECORD')) InstituteDestination.scan,
   InstituteDestination.more,
 ];

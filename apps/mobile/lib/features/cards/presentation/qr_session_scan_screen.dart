@@ -1,0 +1,231 @@
+import 'dart:async';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:intl/intl.dart';
+import 'package:timezone/data/latest.dart' as tzdata;
+import 'package:timezone/timezone.dart' as tz;
+import '../../classes/data/class_repository.dart';
+import '../../classes/data/session_repository.dart';
+import '../data/card_validation_repository.dart';
+
+bool get cameraScanSupported => kIsWeb ||
+    defaultTargetPlatform==TargetPlatform.android ||
+    defaultTargetPlatform==TargetPlatform.iOS ||
+    defaultTargetPlatform==TargetPlatform.macOS;
+
+/// This screen checks eligibility only; no attendance writes or notifications.
+class QrSessionScanScreen extends StatefulWidget{
+  const QrSessionScanScreen({super.key,required this.instituteId,
+    required this.timezone,required this.classSource,required this.sessionSource,
+    required this.validationSource,required this.accountId});
+  final String instituteId,timezone,accountId;
+  final ClassSource classSource;
+  final SessionRepository sessionSource;
+  final CardValidationSource validationSource;
+  @override State<QrSessionScanScreen> createState()=>_QrSessionScanScreenState();
+}
+class _QrSessionScanScreenState extends State<QrSessionScanScreen>
+    with WidgetsBindingObserver{
+  List<ClassRecord> _classes=[];
+  List<ClassSession> _sessions=[];
+  String? _classId,_sessionId,_message;
+  CardValidationResult? _result;
+  bool _loading=true,_scanning=false,_validating=false;
+  int _epoch=0;
+  late final MobileScannerController _camera=MobileScannerController(
+    autoStart:false,formats:[BarcodeFormat.qrCode],
+    detectionSpeed:DetectionSpeed.noDuplicates);
+  @override void initState(){
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    tzdata.initializeTimeZones();
+    _refreshClasses();
+  }
+  @override void didUpdateWidget(covariant QrSessionScanScreen old){
+    super.didUpdateWidget(old);
+    if(old.instituteId!=widget.instituteId||old.accountId!=widget.accountId||
+       old.classSource!=widget.classSource||old.sessionSource!=widget.sessionSource||
+       old.validationSource!=widget.validationSource){
+      _reset();
+      _refreshClasses();
+    }
+  }
+  @override void didChangeAppLifecycleState(AppLifecycleState state){
+    if(state!=AppLifecycleState.resumed){
+      _epoch++;
+      _stop();
+      if(mounted){setState((){_result=null;_message=null;_validating=false;});}
+    }
+  }
+  @override void dispose(){
+    _epoch++;
+    WidgetsBinding.instance.removeObserver(this);
+    _camera.dispose();
+    super.dispose();
+  }
+  void _reset(){
+    _epoch++;
+    _stop();
+    _result=null;_message=null;_classId=null;_sessionId=null;
+    _sessions=[];_classes=[];_validating=false;
+  }
+  void _stop(){
+    if(mounted&&_scanning){setState(()=>_scanning=false);}
+    unawaited(_camera.stop().catchError((Object _) {}));
+  }
+  Future<void> _refreshClasses()async{
+    final epoch=++_epoch;
+    setState((){
+      _loading=true;_result=null;_message=null;_scanning=false;
+      _classId=null;_sessionId=null;_sessions=[];_classes=[];
+    });
+    try{
+      final loaded=await widget.classSource.load(widget.instituteId);
+      if(!mounted||epoch!=_epoch){return;}
+      setState(()=>_classes=loaded.where((c)=>!c.archived).toList());
+    }catch(_){
+      if(mounted&&epoch==_epoch){
+        setState(()=>_message='Classes unavailable. Check connection and permission.');
+      }
+    }finally{
+      if(mounted&&epoch==_epoch){setState(()=>_loading=false);}
+    }
+  }
+  Future<void> _chooseClass(String? value)async{
+    final epoch=++_epoch;
+    _stop();
+    setState((){
+      _classId=value;_sessionId=null;_sessions=[];_result=null;_message=null;
+      _loading=value!=null;
+    });
+    if(value==null){return;}
+    try{
+      final sessions=await widget.sessionSource.load(widget.instituteId,value);
+      if(!mounted||epoch!=_epoch||_classId!=value){return;}
+      setState(()=>_sessions=sessions);
+    }catch(_){
+      if(mounted&&epoch==_epoch){
+        setState(()=>_message='Sessions unavailable. Refresh and select again.');
+      }
+    }finally{
+      if(mounted&&epoch==_epoch){setState(()=>_loading=false);}
+    }
+  }
+  void _chooseSession(String? value){
+    _epoch++;
+    _stop();
+    setState((){
+      _sessionId=value;_result=null;_message=null;_validating=false;
+    });
+  }
+  void _start()async{
+    if(_scanning||_validating||_loading||_classId==null||_sessionId==null||
+       !cameraScanSupported){return;}
+    setState((){_scanning=true;_result=null;_message=null;});
+    try{await _camera.start();}
+    catch(_){
+      if(mounted&&_scanning){
+        setState((){
+          _scanning=false;
+          _message='Camera unavailable or permission denied. Enable camera access.';
+        });
+      }
+    }
+  }
+  void _detected(BarcodeCapture capture){
+    if(!_scanning||_validating||_classId==null||_sessionId==null){return;}
+    final raw=capture.barcodes.where((b)=>b.format==BarcodeFormat.qrCode)
+      .map((b)=>b.rawValue).whereType<String>().firstOrNull;
+    if(raw==null){return;}
+    _validate(raw);
+  }
+  Future<void> _validate(String raw)async{
+    if(_validating||!_scanning||_classId==null||_sessionId==null){return;}
+    final epoch=++_epoch;
+    final institute=widget.instituteId,classId=_classId!,sessionId=_sessionId!;
+    final account=widget.accountId;
+    // Camera is hidden immediately; token is only a transient local argument.
+    setState((){
+      _scanning=false;_validating=true;_result=null;_message=null;
+    });
+    unawaited(_camera.stop().catchError((Object _) {}));
+    try{
+      final value=await widget.validationSource.validate(
+        institute,classId,sessionId,raw);
+      if(!mounted||epoch!=_epoch||institute!=widget.instituteId||
+         account!=widget.accountId||classId!=_classId||sessionId!=_sessionId){return;}
+      setState((){
+        _result=value;_message=cardValidationMessage(value.status);
+      });
+    }catch(e){
+      if(mounted&&epoch==_epoch){
+        setState(()=>_message=cardValidationFailure(e));
+      }
+    }finally{
+      if(mounted&&epoch==_epoch){setState(()=>_validating=false);}
+    }
+  }
+  String _sessionLabel(ClassSession session){
+    final local=tz.TZDateTime.from(session.start,tz.getLocation(widget.timezone));
+    return '${DateFormat('yyyy-MM-dd HH:mm').format(local)} · ${session.status}'
+      '${session.finalised?' · Finalised':''}';
+  }
+  @override Widget build(BuildContext context){
+    final selected=_sessions.where((s)=>s.id==_sessionId).firstOrNull;
+    return Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:760),
+      child:ListView(padding:const EdgeInsets.all(16),children:[
+        Text('QR session validation',style:Theme.of(context).textTheme.headlineSmall),
+        const SizedBox(height:8),
+        const Text('Online eligibility preview only. A VALID scan does not record Present, '
+          'finalise a session or notify a guardian.'),
+        if(_loading||_validating)const LinearProgressIndicator(),
+        Row(children:[
+          Expanded(child:DropdownButtonFormField<String>(
+            decoration:const InputDecoration(labelText:'Select class'),
+            key:ValueKey('scan-class-$_classId'),
+            value:_classId,isExpanded:true,
+            items:[for(final c in _classes)DropdownMenuItem(
+              value:c.id,child:Text('${c.details.code} · ${c.details.name}',
+                overflow:TextOverflow.ellipsis))],
+            onChanged:_loading||_validating?null:_chooseClass)),
+          IconButton(onPressed:_loading||_validating?null:_refreshClasses,
+            icon:const Icon(Icons.refresh),tooltip:'Refresh classes'),
+        ]),
+        const SizedBox(height:12),
+        DropdownButtonFormField<String>(
+          decoration:const InputDecoration(labelText:'Select dated session'),
+          key:ValueKey('scan-session-$_classId-$_sessionId'),
+          value:_sessionId,isExpanded:true,
+          items:[for(final s in _sessions)DropdownMenuItem(
+            value:s.id,child:Text(_sessionLabel(s),overflow:TextOverflow.ellipsis))],
+          onChanged:_loading||_validating||_classId==null?null:_chooseSession),
+        if(selected!=null&&selected.status!='SCHEDULED'&&selected.status!='COMPLETED')
+          const Text('This session may not be eligible for validation. Server rules apply.'),
+        const SizedBox(height:12),
+        if(!cameraScanSupported)
+          const Text('Camera QR scanning is not supported on Windows/Linux desktop. '
+            'Use Android, iOS, macOS or supported web browser.'),
+        if(cameraScanSupported&&_classId!=null&&_sessionId!=null)...[
+          if(_scanning)SizedBox(height:300,
+            child:MobileScanner(controller:_camera,onDetect:_detected))
+          else FilledButton.icon(onPressed:_loading||_validating?null:_start,
+            icon:const Icon(Icons.qr_code_scanner),label:const Text('Start QR scan')),
+          if(_scanning)TextButton(onPressed:_stop,child:const Text('Cancel scan')),
+        ],
+        if(_message!=null)Padding(padding:const EdgeInsets.only(top:12),
+          child:Text(_message!,key:const ValueKey('scan-status'))),
+        if(_result?.valid==true)Card(child:ListTile(
+          leading:const Icon(Icons.verified_outlined),
+          title:Text('${_result!.studentCode} · ${_result!.studentName}'),
+          subtitle:Text('Eligible for session ${_result!.sessionDate}. '
+            'Today: ${_result!.sessionIsToday==true?'Yes':'No'}. '
+            'Attendance NOT recorded.'),
+        )),
+        if(_result!=null||_message!=null)
+          TextButton(onPressed:_loading||_validating?null:(){
+            setState((){_result=null;_message=null;});
+          },child:const Text('Clear result')),
+      ])));
+  }
+}

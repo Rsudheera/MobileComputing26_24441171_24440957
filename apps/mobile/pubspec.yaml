@@ -20,6 +20,7 @@ dependencies:
   http: ^1.7.0
   printing: ^5.14.3
   qr_flutter: ^4.1.0
+  mobile_scanner: ^7.5.1
   pdf: ^3.11.3
   htmltopdfwidgets: ^2.1.1
   uuid: ^4.5.1
