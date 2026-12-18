@@ -158,7 +158,8 @@ String qrAttendanceFailure(Object error) {
       return 'Attendance recording access denied. Refresh permissions.';
     }
     if (error.code == '22023' &&
-        (error.details?.contains('CHECK_IN_NOT_OPEN') ?? false)) {
+        (error.details is String &&
+            (error.details as String).contains('CHECK_IN_NOT_OPEN'))) {
       return 'Check-in window closed. No attendance was recorded.';
     }
   }
