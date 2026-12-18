@@ -1,3 +1,4 @@
+import 'package:tuition_mobile_app/features/attendance/data/qr_attendance_repository.dart';
 import 'package:tuition_mobile_app/features/cards/data/card_validation_repository.dart';
 import 'package:tuition_mobile_app/features/cards/presentation/qr_session_scan_screen.dart';
 import 'package:tuition_mobile_app/features/cards/data/card_document_repository.dart';
@@ -72,6 +73,8 @@ class _InstituteShellState extends State<InstituteShell> {
   late final CashPaymentSource? _cashSource = widget.classSource is ClassRepository
       ? CashPaymentRepository((widget.classSource as ClassRepository).client) : null;
   final CashIntentStore _cashStore = SecureCashIntentStore();
+  late final QrAttendanceSource? _attendanceSource = widget.classSource is ClassRepository
+      ? QrAttendanceRepository((widget.classSource as ClassRepository).client) : null;
   late final CardValidationSource? _validationSource = widget.classSource is ClassRepository
       ? CardValidationRepository((widget.classSource as ClassRepository).client) : null;
   late final CardDocumentSource? _cardDocumentSource = widget.classSource is ClassRepository
@@ -188,12 +191,13 @@ class _InstituteShellState extends State<InstituteShell> {
     if (_selected == InstituteDestination.scan &&
         institute.hasPermission('ATTENDANCE_RECORD') &&
         widget.classSource != null && _sessionSource != null &&
-        _validationSource != null) {
+        _validationSource != null && _attendanceSource != null) {
       return QrSessionScanScreen(
         key:ValueKey('scan-${institute.id}-${widget.email}-${institute.membershipId}'),
         instituteId:institute.id,timezone:institute.timezone,
         classSource:widget.classSource!,sessionSource:_sessionSource,
         validationSource:_validationSource,
+        attendanceSource:_attendanceSource,
         accountId:widget.classSource is ClassRepository
           ? ((widget.classSource as ClassRepository).client.auth.currentUser?.id ?? '')
           : '',

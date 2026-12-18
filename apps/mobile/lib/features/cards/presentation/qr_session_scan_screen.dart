@@ -8,21 +8,24 @@ import 'package:timezone/timezone.dart' as tz;
 import '../../classes/data/class_repository.dart';
 import '../../classes/data/session_repository.dart';
 import '../data/card_validation_repository.dart';
+import '../../attendance/data/qr_attendance_repository.dart';
 
 bool get cameraScanSupported => kIsWeb ||
     defaultTargetPlatform==TargetPlatform.android ||
     defaultTargetPlatform==TargetPlatform.iOS ||
     defaultTargetPlatform==TargetPlatform.macOS;
 
-/// This screen checks eligibility only; no attendance writes or notifications.
+/// QR preview and explicit atomic server-side attendance recording; no notifications.
 class QrSessionScanScreen extends StatefulWidget{
   const QrSessionScanScreen({super.key,required this.instituteId,
     required this.timezone,required this.classSource,required this.sessionSource,
-    required this.validationSource,required this.accountId});
+    required this.validationSource,required this.attendanceSource,
+    required this.accountId});
   final String instituteId,timezone,accountId;
   final ClassSource classSource;
   final SessionRepository sessionSource;
   final CardValidationSource validationSource;
+  final QrAttendanceSource attendanceSource;
   @override State<QrSessionScanScreen> createState()=>_QrSessionScanScreenState();
 }
 class _QrSessionScanScreenState extends State<QrSessionScanScreen>
@@ -31,6 +34,8 @@ class _QrSessionScanScreenState extends State<QrSessionScanScreen>
   List<ClassSession> _sessions=[];
   String? _classId,_sessionId,_message;
   CardValidationResult? _result;
+  QrAttendanceResult? _attendance;
+  bool _recordMode=false,_confirming=false;
   bool _loading=true,_scanning=false,_validating=false;
   int _epoch=0;
   late final MobileScannerController _camera=MobileScannerController(
@@ -46,7 +51,8 @@ class _QrSessionScanScreenState extends State<QrSessionScanScreen>
     super.didUpdateWidget(old);
     if(old.instituteId!=widget.instituteId||old.accountId!=widget.accountId||
        old.classSource!=widget.classSource||old.sessionSource!=widget.sessionSource||
-       old.validationSource!=widget.validationSource){
+       old.validationSource!=widget.validationSource||
+       old.attendanceSource!=widget.attendanceSource){
       _reset();
       _refreshClasses();
     }
@@ -55,7 +61,13 @@ class _QrSessionScanScreenState extends State<QrSessionScanScreen>
     if(state!=AppLifecycleState.resumed){
       _epoch++;
       _stop();
-      if(mounted){setState((){_result=null;_message=null;_validating=false;});}
+      if(mounted){setState((){
+        _result=null;_attendance=null;
+        _message=_validating&&_recordMode
+          ? 'Check-in outcome unknown after app interruption. Check the session register.'
+          : null;
+        _validating=false;
+      });}
     }
   }
   @override void dispose(){
@@ -67,7 +79,8 @@ class _QrSessionScanScreenState extends State<QrSessionScanScreen>
   void _reset(){
     _epoch++;
     _stop();
-    _result=null;_message=null;_classId=null;_sessionId=null;
+    _result=null;_attendance=null;_recordMode=false;
+    _message=null;_classId=null;_sessionId=null;
     _sessions=[];_classes=[];_validating=false;
   }
   void _stop(){
@@ -75,9 +88,11 @@ class _QrSessionScanScreenState extends State<QrSessionScanScreen>
     unawaited(_camera.stop().catchError((Object _) {}));
   }
   Future<void> _refreshClasses()async{
+    _stop();
     final epoch=++_epoch;
     setState((){
-      _loading=true;_result=null;_message=null;_scanning=false;
+      _loading=true;_result=null;_attendance=null;_recordMode=false;
+      _message=null;_scanning=false;
       _classId=null;_sessionId=null;_sessions=[];_classes=[];
     });
     try{
@@ -96,7 +111,8 @@ class _QrSessionScanScreenState extends State<QrSessionScanScreen>
     final epoch=++_epoch;
     _stop();
     setState((){
-      _classId=value;_sessionId=null;_sessions=[];_result=null;_message=null;
+      _classId=value;_sessionId=null;_sessions=[];
+      _result=null;_attendance=null;_recordMode=false;_message=null;
       _loading=value!=null;
     });
     if(value==null){return;}
@@ -116,13 +132,39 @@ class _QrSessionScanScreenState extends State<QrSessionScanScreen>
     _epoch++;
     _stop();
     setState((){
-      _sessionId=value;_result=null;_message=null;_validating=false;
+      _sessionId=value;_result=null;_attendance=null;
+      _recordMode=false;_message=null;_validating=false;
     });
   }
-  void _start()async{
-    if(_scanning||_validating||_loading||_classId==null||_sessionId==null||
+  Future<void> _start()async{
+    if(_scanning||_validating||_confirming||_loading||_classId==null||_sessionId==null||
        !cameraScanSupported){return;}
-    setState((){_scanning=true;_result=null;_message=null;});
+    final epoch=_epoch;
+    final classId=_classId,sessionId=_sessionId;
+    if(_recordMode){
+      setState(()=>_confirming=true);
+      final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>
+        AlertDialog(
+          title:const Text('Record QR attendance?'),
+          content:const Text('The next valid QR scan will request an atomic '
+            'Present record for the selected class and session. '
+            'Only physically present students should be checked in. '
+            'The server may reject scans outside its check-in window.'),
+          actions:[
+            TextButton(onPressed:()=>Navigator.pop(ctx,false),
+              child:const Text('Cancel')),
+            FilledButton(onPressed:()=>Navigator.pop(ctx,true),
+              child:const Text('Confirm and scan')),
+          ],
+        ));
+      if(!mounted){return;}
+      setState(()=>_confirming=false);
+      if(confirmed!=true||epoch!=_epoch||
+         classId!=_classId||sessionId!=_sessionId){return;}
+    }
+    setState((){
+      _scanning=true;_result=null;_attendance=null;_message=null;
+    });
     try{await _camera.start();}
     catch(_){
       if(mounted&&_scanning){
@@ -147,20 +189,35 @@ class _QrSessionScanScreenState extends State<QrSessionScanScreen>
     final account=widget.accountId;
     // Camera is hidden immediately; token is only a transient local argument.
     setState((){
-      _scanning=false;_validating=true;_result=null;_message=null;
+      _scanning=false;_validating=true;_result=null;_attendance=null;_message=null;
     });
     unawaited(_camera.stop().catchError((Object _) {}));
+    final recording=_recordMode;
     try{
-      final value=await widget.validationSource.validate(
-        institute,classId,sessionId,raw);
-      if(!mounted||epoch!=_epoch||institute!=widget.instituteId||
-         account!=widget.accountId||classId!=_classId||sessionId!=_sessionId){return;}
-      setState((){
-        _result=value;_message=cardValidationMessage(value.status);
-      });
+      if(recording){
+        final value=await widget.attendanceSource.record(
+          institute,classId,sessionId,raw);
+        if(!mounted||epoch!=_epoch||institute!=widget.instituteId||
+           account!=widget.accountId||classId!=_classId||
+           sessionId!=_sessionId){return;}
+        setState((){
+          _attendance=value;
+          _message=qrAttendanceMessage(value);
+        });
+      }else{
+        final value=await widget.validationSource.validate(
+          institute,classId,sessionId,raw);
+        if(!mounted||epoch!=_epoch||institute!=widget.instituteId||
+           account!=widget.accountId||classId!=_classId||
+           sessionId!=_sessionId){return;}
+        setState((){
+          _result=value;_message=cardValidationMessage(value.status);
+        });
+      }
     }catch(e){
       if(mounted&&epoch==_epoch){
-        setState(()=>_message=cardValidationFailure(e));
+        setState(()=>_message=recording
+          ? qrAttendanceFailure(e) : cardValidationFailure(e));
       }
     }finally{
       if(mounted&&epoch==_epoch){setState(()=>_validating=false);}
@@ -175,10 +232,11 @@ class _QrSessionScanScreenState extends State<QrSessionScanScreen>
     final selected=_sessions.where((s)=>s.id==_sessionId).firstOrNull;
     return Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:760),
       child:ListView(padding:const EdgeInsets.all(16),children:[
-        Text('QR session validation',style:Theme.of(context).textTheme.headlineSmall),
+        Text('QR attendance',style:Theme.of(context).textTheme.headlineSmall),
         const SizedBox(height:8),
-        const Text('Online eligibility preview only. A VALID scan does not record Present, '
-          'finalise a session or notify a guardian.'),
+        const Text('Choose validation preview or explicit attendance recording. '
+          'Preview does not write attendance. Only a server-confirmed '
+          'RECORDED / ALREADY_MARKED response can show Present.'),
         if(_loading||_validating)const LinearProgressIndicator(),
         Row(children:[
           Expanded(child:DropdownButtonFormField<String>(
@@ -188,7 +246,7 @@ class _QrSessionScanScreenState extends State<QrSessionScanScreen>
             items:[for(final c in _classes)DropdownMenuItem(
               value:c.id,child:Text('${c.details.code} · ${c.details.name}',
                 overflow:TextOverflow.ellipsis))],
-            onChanged:_loading||_validating?null:_chooseClass)),
+            onChanged:_loading||_validating||_confirming?null:_chooseClass)),
           IconButton(onPressed:_loading||_validating?null:_refreshClasses,
             icon:const Icon(Icons.refresh),tooltip:'Refresh classes'),
         ]),
@@ -199,9 +257,21 @@ class _QrSessionScanScreenState extends State<QrSessionScanScreen>
           value:_sessionId,isExpanded:true,
           items:[for(final s in _sessions)DropdownMenuItem(
             value:s.id,child:Text(_sessionLabel(s),overflow:TextOverflow.ellipsis))],
-          onChanged:_loading||_validating||_classId==null?null:_chooseSession),
+          onChanged:_loading||_validating||_confirming||_classId==null?null:_chooseSession),
         if(selected!=null&&selected.status!='SCHEDULED'&&selected.status!='COMPLETED')
           const Text('This session may not be eligible for validation. Server rules apply.'),
+        const SizedBox(height:12),
+        SwitchListTile(
+          title:const Text('Record attendance on next scan'),
+          subtitle:const Text('Off = eligibility preview only. Turn on for '
+            'atomic Present recording after confirmation.'),
+          value:_recordMode,
+          onChanged:_loading||_validating||_scanning||_confirming||_sessionId==null?null:(value){
+            setState((){
+              _recordMode=value;_result=null;_attendance=null;_message=null;
+            });
+          },
+        ),
         const SizedBox(height:12),
         if(!cameraScanSupported)
           const Text('Camera QR scanning is not supported on Windows/Linux desktop. '
@@ -209,12 +279,22 @@ class _QrSessionScanScreenState extends State<QrSessionScanScreen>
         if(cameraScanSupported&&_classId!=null&&_sessionId!=null)...[
           if(_scanning)SizedBox(height:300,
             child:MobileScanner(controller:_camera,onDetect:_detected))
-          else FilledButton.icon(onPressed:_loading||_validating?null:_start,
-            icon:const Icon(Icons.qr_code_scanner),label:const Text('Start QR scan')),
+          else FilledButton.icon(onPressed:_loading||_validating||_confirming?null:_start,
+            icon:const Icon(Icons.qr_code_scanner),
+            label:Text(_recordMode?'Scan and record Present':'Start QR preview')),
           if(_scanning)TextButton(onPressed:_stop,child:const Text('Cancel scan')),
         ],
         if(_message!=null)Padding(padding:const EdgeInsets.only(top:12),
           child:Text(_message!,key:const ValueKey('scan-status'))),
+        if(_attendance?.confirmed==true)Card(
+          key:const ValueKey('attendance-confirmed'),
+          child:ListTile(
+            leading:const Icon(Icons.fact_check_outlined),
+            title:Text('${_attendance!.studentCode} · ${_attendance!.studentName}'),
+            subtitle:Text('${_attendance!.status == 'RECORDED' ? 'Present recorded' : 'Already marked'} '
+              '· Method: ${_attendance!.method} · Time: ${_attendance!.recordedAt}'),
+          ),
+        ),
         if(_result?.valid==true)Card(child:ListTile(
           leading:const Icon(Icons.verified_outlined),
           title:Text('${_result!.studentCode} · ${_result!.studentName}'),
@@ -222,9 +302,9 @@ class _QrSessionScanScreenState extends State<QrSessionScanScreen>
             'Today: ${_result!.sessionIsToday==true?'Yes':'No'}. '
             'Attendance NOT recorded.'),
         )),
-        if(_result!=null||_message!=null)
+        if(_result!=null||_attendance!=null||_message!=null)
           TextButton(onPressed:_loading||_validating?null:(){
-            setState((){_result=null;_message=null;});
+            setState((){_result=null;_attendance=null;_message=null;});
           },child:const Text('Clear result')),
       ])));
   }
