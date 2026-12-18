@@ -79,7 +79,7 @@ class QrAttendanceResult {
 
     // No identifying information is allowed in rejected attendance results.
     if (status != 'CHECK_IN_NOT_OPEN' &&
-        !cardValidationStatuses.contains(status)) {
+        (status == 'VALID' || !cardValidationStatuses.contains(status))) {
       throw const FormatException('Unexpected attendance rejection');
     }
     if (json['valid'] != false ||
