@@ -21,7 +21,7 @@ class SecureAttendanceCorrectionIntentStore
   String _key(String account, String institute, String classId,
       String sessionId, String attendance) =>
     'attendance_correction_v1_${account}_${institute}_${classId}_'
-    '$sessionId_${attendance}';
+    '${sessionId}_$attendance';
 
   @override
   Future<CorrectionIntent?> read(String accountId, String instituteId,
