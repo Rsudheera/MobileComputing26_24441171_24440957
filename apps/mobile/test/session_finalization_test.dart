@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tuition_mobile_app/features/attendance/data/session_finalization_repository.dart';
 
-const token = 'a' * 64;
+final token = 'a' * 64;
 
 Map<String, dynamic> item(String status, String id) => {
   'student_id': id, 'enrolment_id': 'enrol-$id',
