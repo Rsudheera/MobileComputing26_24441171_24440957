@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../data/session_attendance_register_repository.dart';
 import '../data/manual_attendance_repository.dart';
+import '../data/session_finalization_repository.dart';
+import 'session_finalization_screen.dart';
 
 /// Read-only current server register. No inferred absences or write actions.
 class SessionAttendanceRegisterScreen extends StatefulWidget {
@@ -9,11 +11,12 @@ class SessionAttendanceRegisterScreen extends StatefulWidget {
     super.key, required this.source, required this.instituteId,
     required this.classId, required this.sessionId,
     required this.classLabel, required this.sessionLabel,
-    required this.accountId, this.manualSource,
+    required this.accountId, this.manualSource, this.finalizationSource,
   });
 
   final SessionAttendanceRegisterSource source;
   final ManualAttendanceSource? manualSource;
+  final SessionFinalizationSource? finalizationSource;
   final String instituteId, classId, sessionId, classLabel, sessionLabel,
       accountId;
 
@@ -48,7 +51,8 @@ class _SessionAttendanceRegisterScreenState
         oldWidget.sessionId != widget.sessionId ||
         oldWidget.accountId != widget.accountId ||
         oldWidget.source != widget.source ||
-        oldWidget.manualSource != widget.manualSource) {
+        oldWidget.manualSource != widget.manualSource ||
+        oldWidget.finalizationSource != widget.finalizationSource) {
       _notice = null;
       _searchController.clear();
       _search = '';
@@ -113,10 +117,11 @@ class _SessionAttendanceRegisterScreenState
               const Text('Verify the student is physically present. '
                 'Manual attendance does not scan or reactivate a QR card. '
                 'The server verifies payment and session eligibility again.'),
-              DropdownButtonFormField<String>(
+              DropdownButton<String>(
                 key: const ValueKey('manual-reason'),
-                decoration: const InputDecoration(labelText: 'Required reason'),
-                initialValue: reason,
+                hint: const Text('Required reason'),
+                value: reason,
+                isExpanded: true,
                 items: [
                   for (final entry in manualAttendanceReasons.entries)
                     DropdownMenuItem(value: entry.key, child: Text(entry.value)),
@@ -333,6 +338,39 @@ class _SessionAttendanceRegisterScreenState
                 Text('Session date: ${page.sessionDate} · ${page.sessionStatus}'),
                 Text('Check-in window: ${page.windowOpen ? 'Open' : 'Closed'} '
                   '(server status; not individual student eligibility)'),
+                if (widget.finalizationSource != null &&
+                    !page.finalised &&
+                    (page.sessionStatus == 'SCHEDULED' ||
+                     page.sessionStatus == 'COMPLETED')) ...[
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    key: const ValueKey('open-finalization-review'),
+                    onPressed: _busy || _writing ? null : () async {
+                      final institute = widget.instituteId;
+                      final classId = widget.classId;
+                      final sessionId = widget.sessionId;
+                      final account = widget.accountId;
+                      await Navigator.of(context).push(MaterialPageRoute<void>(
+                        builder: (_) => SessionFinalizationScreen(
+                          source: widget.finalizationSource!,
+                          instituteId: institute,
+                          classId: classId,
+                          sessionId: sessionId,
+                          classLabel: widget.classLabel,
+                          sessionLabel: widget.sessionLabel,
+                          accountId: account,
+                        )));
+                      if (mounted && institute == widget.instituteId &&
+                          classId == widget.classId &&
+                          sessionId == widget.sessionId &&
+                          account == widget.accountId) {
+                        await _reload();
+                      }
+                    },
+                    icon: const Icon(Icons.fact_check_outlined),
+                    label: const Text('Review session finalization'),
+                  ),
+                ],
                 const SizedBox(height: 12),
                 Wrap(spacing: 16, runSpacing: 8, children: [
                   Chip(label: Text('Roster: ${page.summary.roster}')),

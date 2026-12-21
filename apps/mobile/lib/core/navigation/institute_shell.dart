@@ -1,3 +1,4 @@
+import 'package:tuition_mobile_app/features/attendance/data/session_finalization_repository.dart';
 import 'package:tuition_mobile_app/features/attendance/data/manual_attendance_repository.dart';
 import 'package:tuition_mobile_app/features/attendance/data/session_attendance_register_repository.dart';
 import 'package:tuition_mobile_app/features/attendance/data/qr_attendance_repository.dart';
@@ -75,6 +76,8 @@ class _InstituteShellState extends State<InstituteShell> {
   late final CashPaymentSource? _cashSource = widget.classSource is ClassRepository
       ? CashPaymentRepository((widget.classSource as ClassRepository).client) : null;
   final CashIntentStore _cashStore = SecureCashIntentStore();
+  late final SessionFinalizationSource? _finalizationSource = widget.classSource is ClassRepository
+      ? SessionFinalizationRepository((widget.classSource as ClassRepository).client) : null;
   late final ManualAttendanceSource? _manualSource = widget.classSource is ClassRepository
       ? ManualAttendanceRepository((widget.classSource as ClassRepository).client) : null;
   late final SessionAttendanceRegisterSource? _registerSource = widget.classSource is ClassRepository
@@ -206,6 +209,7 @@ class _InstituteShellState extends State<InstituteShell> {
         attendanceSource:_attendanceSource,
         registerSource:_registerSource,
         manualSource:_manualSource,
+        finalizationSource:_finalizationSource,
         accountId:widget.classSource is ClassRepository
           ? ((widget.classSource as ClassRepository).client.auth.currentUser?.id ?? '')
           : '',
