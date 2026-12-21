@@ -235,9 +235,9 @@ class _SessionFinalizationScreenState extends State<SessionFinalizationScreen>
                 'current effective statuses. Finalization summaries '
                 'are the original closure record.'),
             ],
-            if (preview?.ready == true) ...[
+            if (preview != null && preview.ready) ...[
               const SizedBox(height: 12),
-              Text('Preview for ${preview!.sessionDate}',
+              Text('Preview for ${preview.sessionDate}',
                 style: Theme.of(context).textTheme.titleMedium),
               const Text('Nonbinding review. The server will recheck '
                 'this exact roster before committing.'),
