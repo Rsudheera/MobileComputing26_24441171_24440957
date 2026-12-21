@@ -9,6 +9,8 @@ import '../../classes/data/class_repository.dart';
 import '../../classes/data/session_repository.dart';
 import '../data/card_validation_repository.dart';
 import '../../attendance/data/qr_attendance_repository.dart';
+import '../../attendance/data/session_attendance_register_repository.dart';
+import '../../attendance/presentation/session_attendance_register_screen.dart';
 
 bool get cameraScanSupported => kIsWeb ||
     defaultTargetPlatform==TargetPlatform.android ||
@@ -20,12 +22,13 @@ class QrSessionScanScreen extends StatefulWidget{
   const QrSessionScanScreen({super.key,required this.instituteId,
     required this.timezone,required this.classSource,required this.sessionSource,
     required this.validationSource,required this.attendanceSource,
-    required this.accountId});
+    required this.accountId,this.registerSource});
   final String instituteId,timezone,accountId;
   final ClassSource classSource;
   final SessionRepository sessionSource;
   final CardValidationSource validationSource;
   final QrAttendanceSource attendanceSource;
+  final SessionAttendanceRegisterSource? registerSource;
   @override State<QrSessionScanScreen> createState()=>_QrSessionScanScreenState();
 }
 class _QrSessionScanScreenState extends State<QrSessionScanScreen>
@@ -52,7 +55,8 @@ class _QrSessionScanScreenState extends State<QrSessionScanScreen>
     if(old.instituteId!=widget.instituteId||old.accountId!=widget.accountId||
        old.classSource!=widget.classSource||old.sessionSource!=widget.sessionSource||
        old.validationSource!=widget.validationSource||
-       old.attendanceSource!=widget.attendanceSource){
+       old.attendanceSource!=widget.attendanceSource||
+       old.registerSource!=widget.registerSource){
       _reset();
       _refreshClasses();
     }
@@ -260,6 +264,27 @@ class _QrSessionScanScreenState extends State<QrSessionScanScreen>
           onChanged:_loading||_validating||_confirming||_classId==null?null:_chooseSession),
         if(selected!=null&&selected.status!='SCHEDULED'&&selected.status!='COMPLETED')
           const Text('This session may not be eligible for validation. Server rules apply.'),
+        if(_sessionId!=null && _classId!=null && widget.registerSource!=null)
+          OutlinedButton.icon(
+            key:const ValueKey('open-session-register'),
+            onPressed:_validating||_loading||_confirming||_scanning?null:(){
+              final classRecord=_classes.where((c)=>c.id==_classId).firstOrNull;
+              final sessionRecord=_sessions.where((s)=>s.id==_sessionId).firstOrNull;
+              if(classRecord==null||sessionRecord==null){return;}
+              Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>
+                SessionAttendanceRegisterScreen(
+                  source:widget.registerSource!,
+                  instituteId:widget.instituteId,
+                  classId:classRecord.id,
+                  sessionId:sessionRecord.id,
+                  classLabel:'${classRecord.details.code} · ${classRecord.details.name}',
+                  sessionLabel:_sessionLabel(sessionRecord),
+                  accountId:widget.accountId,
+                )));
+            },
+            icon:const Icon(Icons.fact_check_outlined),
+            label:const Text('View session register'),
+          ),
         const SizedBox(height:12),
         SwitchListTile(
           title:const Text('Record attendance on next scan'),
