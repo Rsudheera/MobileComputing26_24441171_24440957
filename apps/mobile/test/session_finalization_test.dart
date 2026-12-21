@@ -82,7 +82,7 @@ void main() {
       item('PRESENT', '1'), item('PRESENT', '1')]}),
       throwsFormatException);
     expect(() => parse({...preview(), 'summary': {
-      ...preview()['summary'] as Map<String, dynamic>,
+      ...(preview()['summary'] as Map<String, dynamic>),
       'present_count': 2, 'not_marked_count': 0,
     }}), throwsFormatException);
     final result = parse({

@@ -72,9 +72,11 @@ void main() {
     expect(tester.widget<FilledButton>(button).onPressed, isNull);
     expect(source.writes, 0);
 
+    await tester.ensureVisible(find.byKey(const ValueKey('reviewed-finalization-roster')));
     await tester.tap(find.byKey(const ValueKey('reviewed-finalization-roster')));
     await tester.pumpAndSettle();
     expect(tester.widget<FilledButton>(button).onPressed, isNull);
+    await tester.ensureVisible(find.byKey(const ValueKey('held-session-confirmed')));
     await tester.tap(find.byKey(const ValueKey('held-session-confirmed')));
     await tester.pumpAndSettle();
     expect(tester.widget<FilledButton>(button).onPressed, isNotNull);
@@ -102,6 +104,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('reviewed-finalization-roster')));
     await tester.tap(find.byKey(const ValueKey('held-session-confirmed')));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('finalize-session-button')));
     await tester.tap(find.byKey(const ValueKey('finalize-session-button')));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Finalize session'));
