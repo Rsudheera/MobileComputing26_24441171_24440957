@@ -10,11 +10,13 @@ class RegisterStudent {
     required this.active, required this.dateEligible,
     required this.coverageIncludesDate, this.method, this.recordedAt,
     this.attendanceId, this.correctionVersion = 0,
+    this.originalStatus,
   });
   final String id, code, name, status, paymentStatus;
   final bool active, dateEligible, coverageIncludesDate;
   final String? method, recordedAt, attendanceId;
   final int correctionVersion;
+  final String? originalStatus;
 
   factory RegisterStudent.fromJson(Map<String, dynamic> data) {
     final status = data['attendance_status'];
@@ -30,6 +32,8 @@ class RegisterStudent {
         (data['attendance_id'] != null && data['attendance_id'] is! String) ||
         (data['method'] != null && data['method'] is! String) ||
         (data['recorded_at'] != null && data['recorded_at'] is! String) ||
+        (data['original_attendance_status'] != null &&
+            !attendanceStatuses.contains(data['original_attendance_status'])) ||
         (data['correction_version'] != null &&
             (data['correction_version'] is! int ||
              (data['correction_version'] as int) < 0))) {
@@ -52,6 +56,7 @@ class RegisterStudent {
       method: data['method'] as String?,
       recordedAt: data['recorded_at'] as String?,
       correctionVersion: data['correction_version'] as int? ?? 0,
+      originalStatus: data['original_attendance_status'] as String?,
     );
   }
 }
