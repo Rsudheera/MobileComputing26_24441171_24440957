@@ -49,6 +49,7 @@ class _SessionFinalizationScreenState extends State<SessionFinalizationScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) {
+      final wasWriting = _writing;
       _epoch++;
       if (mounted) {
         setState(() {
@@ -58,8 +59,11 @@ class _SessionFinalizationScreenState extends State<SessionFinalizationScreen>
           _writing = false;
           _rosterReviewed = false;
           _sessionHeld = false;
-          _message = 'Preview expired after app interruption. Refresh '
-              'and review the roster again before finalization.';
+          _message = wasWriting
+              ? 'Finalization outcome unknown after app interruption. '
+                'Refresh the register and preview before any retry.'
+              : 'Preview expired after app interruption. Refresh and '
+                'review the roster again before finalization.';
         });
       }
     }
