@@ -1,3 +1,5 @@
+import '../../attendance/data/attendance_correction_repository.dart';
+import '../../attendance/data/attendance_correction_intent_store.dart';
 import '../../attendance/data/session_finalization_repository.dart';
 import '../../attendance/data/manual_attendance_repository.dart';
 import 'dart:async';
@@ -25,7 +27,7 @@ class QrSessionScanScreen extends StatefulWidget{
     required this.timezone,required this.classSource,required this.sessionSource,
     required this.validationSource,required this.attendanceSource,
     required this.accountId,this.registerSource,this.manualSource,
-    this.finalizationSource});
+    this.finalizationSource,this.correctionSource,this.correctionStore});
   final String instituteId,timezone,accountId;
   final ClassSource classSource;
   final SessionRepository sessionSource;
@@ -34,6 +36,8 @@ class QrSessionScanScreen extends StatefulWidget{
   final SessionAttendanceRegisterSource? registerSource;
   final ManualAttendanceSource? manualSource;
   final SessionFinalizationSource? finalizationSource;
+  final AttendanceCorrectionSource? correctionSource;
+  final AttendanceCorrectionIntentStore? correctionStore;
   @override State<QrSessionScanScreen> createState()=>_QrSessionScanScreenState();
 }
 class _QrSessionScanScreenState extends State<QrSessionScanScreen>
@@ -63,7 +67,9 @@ class _QrSessionScanScreenState extends State<QrSessionScanScreen>
        old.attendanceSource!=widget.attendanceSource||
        old.registerSource!=widget.registerSource||
        old.manualSource!=widget.manualSource||
-       old.finalizationSource!=widget.finalizationSource){
+       old.finalizationSource!=widget.finalizationSource||
+       old.correctionSource!=widget.correctionSource||
+       old.correctionStore!=widget.correctionStore){
       _reset();
       _refreshClasses();
     }
@@ -283,6 +289,8 @@ class _QrSessionScanScreenState extends State<QrSessionScanScreen>
                   source:widget.registerSource!,
                   manualSource:widget.manualSource,
                   finalizationSource:widget.finalizationSource,
+                  correctionSource:widget.correctionSource,
+                  correctionStore:widget.correctionStore,
                   instituteId:widget.instituteId,
                   classId:classRecord.id,
                   sessionId:sessionRecord.id,

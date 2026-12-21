@@ -1,3 +1,6 @@
+import '../data/attendance_correction_repository.dart';
+import '../data/attendance_correction_intent_store.dart';
+import 'attendance_correction_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../data/session_attendance_register_repository.dart';
@@ -12,11 +15,14 @@ class SessionAttendanceRegisterScreen extends StatefulWidget {
     required this.classId, required this.sessionId,
     required this.classLabel, required this.sessionLabel,
     required this.accountId, this.manualSource, this.finalizationSource,
+    this.correctionSource, this.correctionStore,
   });
 
   final SessionAttendanceRegisterSource source;
   final ManualAttendanceSource? manualSource;
   final SessionFinalizationSource? finalizationSource;
+  final AttendanceCorrectionSource? correctionSource;
+  final AttendanceCorrectionIntentStore? correctionStore;
   final String instituteId, classId, sessionId, classLabel, sessionLabel,
       accountId;
 
@@ -52,7 +58,9 @@ class _SessionAttendanceRegisterScreenState
         oldWidget.accountId != widget.accountId ||
         oldWidget.source != widget.source ||
         oldWidget.manualSource != widget.manualSource ||
-        oldWidget.finalizationSource != widget.finalizationSource) {
+        oldWidget.finalizationSource != widget.finalizationSource ||
+        oldWidget.correctionSource != widget.correctionSource ||
+        oldWidget.correctionStore != widget.correctionStore) {
       _notice = null;
       _searchController.clear();
       _search = '';
@@ -402,22 +410,54 @@ class _SessionAttendanceRegisterScreenState
                             Text('Method: ${student.method ?? 'Unknown'}'
                               ' · At: ${_displayTime(student.recordedAt)}'),
                           if (student.correctionVersion > 0)
-                            Text('Corrected · Version ${student.correctionVersion}'),
+                            Text('Corrected · Version ${student.correctionVersion}'
+                              ' · Original: ${student.originalStatus ?? 'Unknown'}'),
                         ],
                       ),
-                      trailing: widget.manualSource != null &&
-                          page.windowOpen && !page.finalised &&
-                          student.status == 'NOT_MARKED' &&
-                          student.active && student.dateEligible &&
-                          student.paymentStatus == 'PAID' &&
-                          student.coverageIncludesDate
+                      trailing: page.finalised &&
+                          widget.correctionSource != null &&
+                          widget.correctionStore != null &&
+                          student.attendanceId != null &&
+                          (student.status == 'PRESENT' ||
+                           student.status == 'ABSENT')
                         ? TextButton(
-                            key: ValueKey('manual-mark-${student.id}'),
-                            onPressed: _busy || _writing ? null
-                                : () => _markManual(student),
-                            child: const Text('Mark Present'),
-                          )
-                        : null,
+                            key: ValueKey('correction-open-${student.id}'),
+                            onPressed: _busy || _writing ? null : () async {
+                              final institute = widget.instituteId;
+                              final classId = widget.classId;
+                              final sessionId = widget.sessionId;
+                              final account = widget.accountId;
+                              await Navigator.of(context).push(
+                                MaterialPageRoute<bool>(builder: (_) =>
+                                  AttendanceCorrectionScreen(
+                                    source: widget.correctionSource!,
+                                    intentStore: widget.correctionStore!,
+                                    instituteId: institute, classId: classId,
+                                    sessionId: sessionId, accountId: account,
+                                    classLabel: widget.classLabel,
+                                    sessionLabel: widget.sessionLabel,
+                                    student: student,
+                                  )));
+                              if (mounted && institute == widget.instituteId &&
+                                  classId == widget.classId &&
+                                  sessionId == widget.sessionId &&
+                                  account == widget.accountId) {
+                                await _reload();
+                              }
+                            },
+                            child: const Text('History / Correct'))
+                        : widget.manualSource != null &&
+                            page.windowOpen && !page.finalised &&
+                            student.status == 'NOT_MARKED' &&
+                            student.active && student.dateEligible &&
+                            student.paymentStatus == 'PAID' &&
+                            student.coverageIncludesDate
+                          ? TextButton(
+                              key: ValueKey('manual-mark-${student.id}'),
+                              onPressed: _busy || _writing ? null
+                                  : () => _markManual(student),
+                              child: const Text('Mark Present'))
+                          : null,
                       isThreeLine: true,
                       leading: Icon(student.status == 'PRESENT'
                         ? Icons.check_circle_outline
