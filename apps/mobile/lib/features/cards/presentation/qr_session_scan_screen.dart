@@ -1,3 +1,4 @@
+import '../../attendance/data/session_finalization_repository.dart';
 import '../../attendance/data/manual_attendance_repository.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
@@ -23,7 +24,8 @@ class QrSessionScanScreen extends StatefulWidget{
   const QrSessionScanScreen({super.key,required this.instituteId,
     required this.timezone,required this.classSource,required this.sessionSource,
     required this.validationSource,required this.attendanceSource,
-    required this.accountId,this.registerSource,this.manualSource});
+    required this.accountId,this.registerSource,this.manualSource,
+    this.finalizationSource});
   final String instituteId,timezone,accountId;
   final ClassSource classSource;
   final SessionRepository sessionSource;
@@ -31,6 +33,7 @@ class QrSessionScanScreen extends StatefulWidget{
   final QrAttendanceSource attendanceSource;
   final SessionAttendanceRegisterSource? registerSource;
   final ManualAttendanceSource? manualSource;
+  final SessionFinalizationSource? finalizationSource;
   @override State<QrSessionScanScreen> createState()=>_QrSessionScanScreenState();
 }
 class _QrSessionScanScreenState extends State<QrSessionScanScreen>
@@ -59,7 +62,8 @@ class _QrSessionScanScreenState extends State<QrSessionScanScreen>
        old.validationSource!=widget.validationSource||
        old.attendanceSource!=widget.attendanceSource||
        old.registerSource!=widget.registerSource||
-       old.manualSource!=widget.manualSource){
+       old.manualSource!=widget.manualSource||
+       old.finalizationSource!=widget.finalizationSource){
       _reset();
       _refreshClasses();
     }
@@ -278,6 +282,7 @@ class _QrSessionScanScreenState extends State<QrSessionScanScreen>
                 SessionAttendanceRegisterScreen(
                   source:widget.registerSource!,
                   manualSource:widget.manualSource,
+                  finalizationSource:widget.finalizationSource,
                   instituteId:widget.instituteId,
                   classId:classRecord.id,
                   sessionId:sessionRecord.id,
