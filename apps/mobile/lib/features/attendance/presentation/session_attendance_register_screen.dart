@@ -116,7 +116,7 @@ class _SessionAttendanceRegisterScreenState
               DropdownButtonFormField<String>(
                 key: const ValueKey('manual-reason'),
                 decoration: const InputDecoration(labelText: 'Required reason'),
-                value: reason,
+                initialValue: reason,
                 items: [
                   for (final entry in manualAttendanceReasons.entries)
                     DropdownMenuItem(value: entry.key, child: Text(entry.value)),

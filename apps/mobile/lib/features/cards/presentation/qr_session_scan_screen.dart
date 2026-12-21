@@ -249,7 +249,7 @@ class _QrSessionScanScreenState extends State<QrSessionScanScreen>
           Expanded(child:DropdownButtonFormField<String>(
             decoration:const InputDecoration(labelText:'Select class'),
             key:ValueKey('scan-class-$_classId'),
-            value:_classId,isExpanded:true,
+            initialValue:_classId,isExpanded:true,
             items:[for(final c in _classes)DropdownMenuItem(
               value:c.id,child:Text('${c.details.code} · ${c.details.name}',
                 overflow:TextOverflow.ellipsis))],
@@ -261,7 +261,7 @@ class _QrSessionScanScreenState extends State<QrSessionScanScreen>
         DropdownButtonFormField<String>(
           decoration:const InputDecoration(labelText:'Select dated session'),
           key:ValueKey('scan-session-$_classId-$_sessionId'),
-          value:_sessionId,isExpanded:true,
+          initialValue:_sessionId,isExpanded:true,
           items:[for(final s in _sessions)DropdownMenuItem(
             value:s.id,child:Text(_sessionLabel(s),overflow:TextOverflow.ellipsis))],
           onChanged:_loading||_validating||_confirming||_classId==null?null:_chooseSession),
