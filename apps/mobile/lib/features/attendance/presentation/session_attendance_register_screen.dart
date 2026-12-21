@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../data/session_attendance_register_repository.dart';
+import '../data/manual_attendance_repository.dart';
 
 /// Read-only current server register. No inferred absences or write actions.
 class SessionAttendanceRegisterScreen extends StatefulWidget {
@@ -8,10 +9,11 @@ class SessionAttendanceRegisterScreen extends StatefulWidget {
     super.key, required this.source, required this.instituteId,
     required this.classId, required this.sessionId,
     required this.classLabel, required this.sessionLabel,
-    required this.accountId,
+    required this.accountId, this.manualSource,
   });
 
   final SessionAttendanceRegisterSource source;
+  final ManualAttendanceSource? manualSource;
   final String instituteId, classId, sessionId, classLabel, sessionLabel,
       accountId;
 
@@ -27,8 +29,8 @@ class _SessionAttendanceRegisterScreenState
   SessionAttendancePage? _page;
   final List<RegisterStudent> _items = [];
   String _search = '';
-  String? _error;
-  bool _busy = false;
+  String? _error, _notice;
+  bool _busy = false, _writing = false;
   int _epoch = 0;
 
   @override
@@ -45,7 +47,9 @@ class _SessionAttendanceRegisterScreenState
         oldWidget.classId != widget.classId ||
         oldWidget.sessionId != widget.sessionId ||
         oldWidget.accountId != widget.accountId ||
-        oldWidget.source != widget.source) {
+        oldWidget.source != widget.source ||
+        oldWidget.manualSource != widget.manualSource) {
+      _notice = null;
       _searchController.clear();
       _search = '';
       _reload();
@@ -61,6 +65,8 @@ class _SessionAttendanceRegisterScreenState
           _page = null;
           _items.clear();
           _busy = false;
+          _writing = false;
+          _notice = null;
           _error = 'Refresh the register after returning to the app.';
         });
       }
@@ -75,7 +81,106 @@ class _SessionAttendanceRegisterScreenState
     super.dispose();
   }
 
+  Future<void> _markManual(RegisterStudent student) async {
+    final source = widget.manualSource;
+    if (source == null || _busy || _writing || _page?.available != true ||
+        _page?.windowOpen != true || _page?.finalised == true ||
+        student.status != 'NOT_MARKED' || !student.active ||
+        !student.dateEligible || student.paymentStatus != 'PAID' ||
+        !student.coverageIncludesDate) {
+      return;
+    }
+    final epoch = _epoch;
+    final institute = widget.instituteId;
+    final classId = widget.classId;
+    final sessionId = widget.sessionId;
+    final accountId = widget.accountId;
+    String? reason;
+    final confirmation = await showDialog<String>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, update) =>
+        AlertDialog(
+          title: const Text('Confirm manual Present'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('${student.code} · ${student.name}'),
+              Text('Session: ${widget.sessionLabel}'),
+              Text('Payment: ${student.paymentStatus} · '
+                'Date eligible: ${student.dateEligible ? 'Yes' : 'No'}'),
+              const SizedBox(height: 12),
+              const Text('Verify the student is physically present. '
+                'Manual attendance does not scan or reactivate a QR card. '
+                'The server verifies payment and session eligibility again.'),
+              DropdownButtonFormField<String>(
+                key: const ValueKey('manual-reason'),
+                decoration: const InputDecoration(labelText: 'Required reason'),
+                initialValue: reason,
+                items: [
+                  for (final entry in manualAttendanceReasons.entries)
+                    DropdownMenuItem(value: entry.key, child: Text(entry.value)),
+                ],
+                onChanged: (value) => update(() => reason = value),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel')),
+            FilledButton(
+              onPressed: reason == null ? null
+                : () => Navigator.pop(ctx, reason),
+              child: const Text('Record Present')),
+          ],
+        )),
+    );
+    if (!mounted || confirmation == null || _busy || _writing ||
+        _page?.available != true || epoch != _epoch ||
+        widget.instituteId != institute || widget.classId != classId ||
+        widget.sessionId != sessionId || widget.accountId != accountId) {
+      return;
+    }
+    setState(() {
+      _writing = true;
+      _notice = null;
+      _error = null;
+    });
+    try {
+      final result = await source.record(institute, classId, sessionId,
+        student.id, confirmation);
+      if (!mounted || epoch != _epoch || widget.instituteId != institute ||
+          widget.classId != classId || widget.sessionId != sessionId ||
+          widget.accountId != accountId) {
+        return;
+      }
+      final message = manualAttendanceMessage(result);
+      await _reload();
+      if (mounted && widget.instituteId == institute &&
+          widget.classId == classId && widget.sessionId == sessionId &&
+          widget.accountId == accountId) {
+        setState(() => _notice = message);
+      }
+    } catch (error) {
+      if (mounted && epoch == _epoch) {
+        final message = manualAttendanceFailure(error);
+        await _reload();
+        if (mounted && widget.instituteId == institute &&
+            widget.classId == classId && widget.sessionId == sessionId &&
+            widget.accountId == accountId) {
+          setState(() => _notice = message);
+        }
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _writing = false);
+      }
+    }
+  }
+
   void _searchNow() {
+    if (_writing || _busy) {return;}
     final value = _searchController.text.trim();
     if (value.length > 120 ||
         RegExp(r'[\x00-\x1f\x7f]').hasMatch(value)) {
@@ -98,7 +203,7 @@ class _SessionAttendanceRegisterScreenState
   }
 
   Future<void> _more() async {
-    if (_busy || _page?.hasMore != true || _page?.cursor == null) {
+    if (_busy || _writing || _page?.hasMore != true || _page?.cursor == null) {
       return;
     }
     final epoch = _epoch;
@@ -182,8 +287,9 @@ class _SessionAttendanceRegisterScreenState
               style: Theme.of(context).textTheme.titleLarge),
             Text(widget.sessionLabel),
             const SizedBox(height: 8),
-            const Text('Read-only server register. Attendance status and '
-              'current payment status are separate. Not marked is not Absent.'),
+            const Text('Attendance and current payment status are separate. '
+              'Not marked does not mean Absent. Manual Present requires '
+              'student identity confirmation and server approval.'),
             const SizedBox(height: 16),
             Row(children: [
               Expanded(child: TextField(
@@ -199,14 +305,18 @@ class _SessionAttendanceRegisterScreenState
               const SizedBox(width: 8),
               IconButton(
                 tooltip: 'Search students',
-                onPressed: _busy ? null : _searchNow,
+                onPressed: _busy || _writing ? null : _searchNow,
                 icon: const Icon(Icons.search)),
               IconButton(
                 tooltip: 'Refresh register',
-                onPressed: _busy ? null : _reload,
+                onPressed: _busy || _writing ? null : _reload,
                 icon: const Icon(Icons.refresh)),
             ]),
-            if (_busy) const LinearProgressIndicator(),
+            if (_busy || _writing) const LinearProgressIndicator(),
+            if (_notice != null) Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(_notice!, key: const ValueKey('manual-attendance-status')),
+            ),
             if (_error != null) Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Text(_error!, key: const ValueKey('register-error')),
@@ -257,6 +367,19 @@ class _SessionAttendanceRegisterScreenState
                             Text('Corrected · Version ${student.correctionVersion}'),
                         ],
                       ),
+                      trailing: widget.manualSource != null &&
+                          page.windowOpen && !page.finalised &&
+                          student.status == 'NOT_MARKED' &&
+                          student.active && student.dateEligible &&
+                          student.paymentStatus == 'PAID' &&
+                          student.coverageIncludesDate
+                        ? TextButton(
+                            key: ValueKey('manual-mark-${student.id}'),
+                            onPressed: _busy || _writing ? null
+                                : () => _markManual(student),
+                            child: const Text('Mark Present'),
+                          )
+                        : null,
                       isThreeLine: true,
                       leading: Icon(student.status == 'PRESENT'
                         ? Icons.check_circle_outline
@@ -266,9 +389,12 @@ class _SessionAttendanceRegisterScreenState
                     )),
                 if (page.hasMore)
                   OutlinedButton(
-                    onPressed: _busy ? null : _more,
+                    onPressed: _busy || _writing ? null : _more,
                     child: const Text('Load more students')),
                 const SizedBox(height: 12),
+                const Text('Manual attendance is confirmed only by a server '
+                  'RECORDED or ALREADY_MARKED response. On connection loss, '
+                  'refresh the register before retrying.'),
                 const Text('Totals cover the entire session register, not '
                   'just the loaded page or current search. Payment is '
                   'the current settlement status, not historic proof of '

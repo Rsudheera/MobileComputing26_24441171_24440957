@@ -1,3 +1,4 @@
+import '../../attendance/data/manual_attendance_repository.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -22,13 +23,14 @@ class QrSessionScanScreen extends StatefulWidget{
   const QrSessionScanScreen({super.key,required this.instituteId,
     required this.timezone,required this.classSource,required this.sessionSource,
     required this.validationSource,required this.attendanceSource,
-    required this.accountId,this.registerSource});
+    required this.accountId,this.registerSource,this.manualSource});
   final String instituteId,timezone,accountId;
   final ClassSource classSource;
   final SessionRepository sessionSource;
   final CardValidationSource validationSource;
   final QrAttendanceSource attendanceSource;
   final SessionAttendanceRegisterSource? registerSource;
+  final ManualAttendanceSource? manualSource;
   @override State<QrSessionScanScreen> createState()=>_QrSessionScanScreenState();
 }
 class _QrSessionScanScreenState extends State<QrSessionScanScreen>
@@ -56,7 +58,8 @@ class _QrSessionScanScreenState extends State<QrSessionScanScreen>
        old.classSource!=widget.classSource||old.sessionSource!=widget.sessionSource||
        old.validationSource!=widget.validationSource||
        old.attendanceSource!=widget.attendanceSource||
-       old.registerSource!=widget.registerSource){
+       old.registerSource!=widget.registerSource||
+       old.manualSource!=widget.manualSource){
       _reset();
       _refreshClasses();
     }
@@ -246,7 +249,7 @@ class _QrSessionScanScreenState extends State<QrSessionScanScreen>
           Expanded(child:DropdownButtonFormField<String>(
             decoration:const InputDecoration(labelText:'Select class'),
             key:ValueKey('scan-class-$_classId'),
-            value:_classId,isExpanded:true,
+            initialValue:_classId,isExpanded:true,
             items:[for(final c in _classes)DropdownMenuItem(
               value:c.id,child:Text('${c.details.code} · ${c.details.name}',
                 overflow:TextOverflow.ellipsis))],
@@ -258,7 +261,7 @@ class _QrSessionScanScreenState extends State<QrSessionScanScreen>
         DropdownButtonFormField<String>(
           decoration:const InputDecoration(labelText:'Select dated session'),
           key:ValueKey('scan-session-$_classId-$_sessionId'),
-          value:_sessionId,isExpanded:true,
+          initialValue:_sessionId,isExpanded:true,
           items:[for(final s in _sessions)DropdownMenuItem(
             value:s.id,child:Text(_sessionLabel(s),overflow:TextOverflow.ellipsis))],
           onChanged:_loading||_validating||_confirming||_classId==null?null:_chooseSession),
@@ -274,6 +277,7 @@ class _QrSessionScanScreenState extends State<QrSessionScanScreen>
               Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>
                 SessionAttendanceRegisterScreen(
                   source:widget.registerSource!,
+                  manualSource:widget.manualSource,
                   instituteId:widget.instituteId,
                   classId:classRecord.id,
                   sessionId:sessionRecord.id,
