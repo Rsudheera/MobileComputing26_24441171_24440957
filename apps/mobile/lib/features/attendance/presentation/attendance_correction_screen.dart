@@ -182,7 +182,7 @@ class _AttendanceCorrectionScreenState
 
   Future<void> _confirmNew() async {
     if (_loading || _writing || _stale || _pending != null ||
-        !_reviewed || !validCorrectionReason(_reason.text)) return;
+        !_reviewed || !validCorrectionReason(_reason.text)) { return; }
     final text = _reason.text.trim();
     final account = widget.accountId;
     final attendance = widget.student.attendanceId!;
@@ -205,7 +205,7 @@ class _AttendanceCorrectionScreenState
       ),
     );
     if (approved != true || !_current(epoch, account, attendance) ||
-        _pending != null || _writing || _stale) return;
+        _pending != null || _writing || _stale) { return; }
     final intent = CorrectionIntent(
       requestId: const Uuid().v4(),
       accountId: account, instituteId: widget.instituteId,
