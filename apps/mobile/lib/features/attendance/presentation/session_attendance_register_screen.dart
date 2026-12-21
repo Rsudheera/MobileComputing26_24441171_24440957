@@ -117,10 +117,11 @@ class _SessionAttendanceRegisterScreenState
               const Text('Verify the student is physically present. '
                 'Manual attendance does not scan or reactivate a QR card. '
                 'The server verifies payment and session eligibility again.'),
-              DropdownButtonFormField<String>(
+              DropdownButton<String>(
                 key: const ValueKey('manual-reason'),
-                decoration: const InputDecoration(labelText: 'Required reason'),
-                initialValue: reason,
+                hint: const Text('Required reason'),
+                value: reason,
+                isExpanded: true,
                 items: [
                   for (final entry in manualAttendanceReasons.entries)
                     DropdownMenuItem(value: entry.key, child: Text(entry.value)),

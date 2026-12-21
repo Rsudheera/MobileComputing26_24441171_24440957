@@ -250,10 +250,10 @@ class _QrSessionScanScreenState extends State<QrSessionScanScreen>
           'RECORDED / ALREADY_MARKED response can show Present.'),
         if(_loading||_validating)const LinearProgressIndicator(),
         Row(children:[
-          Expanded(child:DropdownButtonFormField<String>(
-            decoration:const InputDecoration(labelText:'Select class'),
+          Expanded(child:DropdownButton<String>(
+            hint:const Text('Select class'),
             key:ValueKey('scan-class-$_classId'),
-            initialValue:_classId,isExpanded:true,
+            value:_classId,isExpanded:true,
             items:[for(final c in _classes)DropdownMenuItem(
               value:c.id,child:Text('${c.details.code} · ${c.details.name}',
                 overflow:TextOverflow.ellipsis))],
@@ -262,10 +262,10 @@ class _QrSessionScanScreenState extends State<QrSessionScanScreen>
             icon:const Icon(Icons.refresh),tooltip:'Refresh classes'),
         ]),
         const SizedBox(height:12),
-        DropdownButtonFormField<String>(
-          decoration:const InputDecoration(labelText:'Select dated session'),
+        DropdownButton<String>(
+          hint:const Text('Select dated session'),
           key:ValueKey('scan-session-$_classId-$_sessionId'),
-          initialValue:_sessionId,isExpanded:true,
+          value:_sessionId,isExpanded:true,
           items:[for(final s in _sessions)DropdownMenuItem(
             value:s.id,child:Text(_sessionLabel(s),overflow:TextOverflow.ellipsis))],
           onChanged:_loading||_validating||_confirming||_classId==null?null:_chooseSession),
