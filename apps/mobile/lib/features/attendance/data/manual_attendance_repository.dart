@@ -1,5 +1,4 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'qr_attendance_repository.dart';
 
 const manualAttendanceReasons = <String, String>{
   'CARD_NOT_AVAILABLE': 'Card not available',
