@@ -96,7 +96,9 @@ void main() {
     expect(cards.lastObligation, 'paid-obligation');
     await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(find.text('Fee obligations & balances'), findsOneWidget);
+    expect(find.byKey(const ValueKey('open-qr-cards-paid-obligation')),
+        findsOneWidget);
+    expect(find.text('QR card lifecycle'), findsNothing);
   });
 
   testWidgets('card API error appears on opened page with refresh action',
