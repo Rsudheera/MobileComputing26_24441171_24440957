@@ -1,3 +1,4 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../students/data/student_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
@@ -36,6 +37,7 @@ class _MonthlyBillingScreenState extends State<MonthlyBillingScreen>
   BillingBatchIntent? _pending;
   String? _message;
   bool _busy = true, _submitting = false, _loadFailed = false;
+  bool _confirmedNonWritingRejection = false;
   int _epoch = 0;
 
   String get _month {
@@ -74,6 +76,7 @@ class _MonthlyBillingScreenState extends State<MonthlyBillingScreen>
         setState(() {
           _preview = null;
           _pending = null;
+          _confirmedNonWritingRejection = false;
           _classes = [];
           _studentLabels.clear();
           _busy = false;
@@ -108,6 +111,7 @@ class _MonthlyBillingScreenState extends State<MonthlyBillingScreen>
       _busy = true;
       _preview = null;
       _pending = null;
+      _confirmedNonWritingRejection = false;
       _message = null;
       _classes = [];
       _studentLabels.clear();
@@ -267,7 +271,10 @@ class _MonthlyBillingScreenState extends State<MonthlyBillingScreen>
       // Exact request and unmodified server preview are durable before write.
       await widget.store.write(intent);
       if (!_valid(epoch, account, institute, membership)) return;
-      setState(() => _pending = intent);
+      setState(() {
+        _pending = intent;
+        _confirmedNonWritingRejection = false;
+      });
       await _submit(intent, epoch);
     } catch (_) {
       if (_valid(epoch, account, institute, membership)) {
@@ -307,6 +314,7 @@ class _MonthlyBillingScreenState extends State<MonthlyBillingScreen>
           intent.membershipId)) return;
       setState(() {
         _pending = null;
+        _confirmedNonWritingRejection = false;
         _preview = null;
         _message = 'Billing confirmed: ${result.created} created, '
             '${result.existing} existing, ${result.skipped} skipped. '
@@ -316,9 +324,70 @@ class _MonthlyBillingScreenState extends State<MonthlyBillingScreen>
     } catch (error) {
       if (_valid(epoch, intent.accountId, intent.instituteId,
           intent.membershipId)) {
-        setState(() => _message = billingBatchFailure(error));
+        final definiteRejection = error is PostgrestException &&
+            error.code == '22023' && error.details is String &&
+            (error.details as String).contains('BATCH_PREVIEW_CHANGED') ||
+            error is PostgrestException &&
+            error.code == '22023' && error.details is String &&
+            (error.details as String).contains('BATCH_BLOCKED');
+        setState(() {
+          _confirmedNonWritingRejection = definiteRejection;
+          _message = definiteRejection
+              ? 'Server rejected this unchanged batch without creating '
+                'new obligations. Reconcile balances, then discard the '
+                'rejected request to obtain a new preview.'
+              : billingBatchFailure(error);
+        });
       }
       // Keep original request for a deliberate identical-key retry only.
+    }
+  }
+
+  Future<void> _discardRejected() async {
+    final intent = _pending;
+    if (intent == null || !_confirmedNonWritingRejection ||
+        _busy || _submitting) return;
+    final epoch = _epoch;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Discard rejected billing request?'),
+        content: const Text('The backend explicitly rejected this batch '
+          'before creating obligations. Check Payments balances first, '
+          'then discard this request to preview a new calendar. '
+          'Never discard an ambiguous network result.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Discard rejected request')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted || epoch != _epoch ||
+        !identical(intent, _pending)) return;
+    setState(() => _submitting = true);
+    try {
+      await widget.store.clear(intent.accountId, intent.instituteId,
+          intent.membershipId);
+      if (!_valid(epoch, intent.accountId, intent.instituteId,
+          intent.membershipId)) return;
+      setState(() {
+        _pending = null;
+        _preview = null;
+        _confirmedNonWritingRejection = false;
+        _message = 'Rejected request cleared. Obtain a fresh preview.';
+      });
+    } catch (_) {
+      if (_valid(epoch, intent.accountId, intent.instituteId,
+          intent.membershipId)) {
+        setState(() => _message = 'Could not clear rejected request. '
+            'Keep its original ID and retry after storage is available.');
+      }
+    } finally {
+      if (mounted && epoch == _epoch) {
+        setState(() => _submitting = false);
+      }
     }
   }
 
@@ -347,8 +416,14 @@ class _MonthlyBillingScreenState extends State<MonthlyBillingScreen>
               'Request ID: ${_pending!.requestId}'),
           OutlinedButton(
             key: const ValueKey('retry-exact-billing'),
-            onPressed: _busy || _submitting ? null : _retry,
+            onPressed: _busy || _submitting ||
+                _confirmedNonWritingRejection ? null : _retry,
             child: const Text('Retry exact original billing request')),
+          if (_confirmedNonWritingRejection)
+            OutlinedButton(
+              key: const ValueKey('discard-rejected-billing'),
+              onPressed: _busy || _submitting ? null : _discardRejected,
+              child: const Text('Discard server-rejected request')),
         ] else ...[
           const SizedBox(height: 12),
           Text('Select classes (maximum 20)',
