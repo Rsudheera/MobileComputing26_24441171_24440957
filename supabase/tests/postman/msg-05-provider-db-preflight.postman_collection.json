@@ -1,0 +1,443 @@
+{
+  "info": {
+    "name": "MSG-05.4a/b — Provider and database preflight (no SMS)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Run folder 1 while all enable flags are false. Folder 2 only with status flag true and telemetry approval false. Folder 3 only after separate telemetry review and explicit approval; keep dispatch and scheduling false. Never share tokens or export sensitive variable values. No request claims or sends a notification."
+  },
+  "variable": [
+    {
+      "key": "supabase_url",
+      "value": "https://gbyvposqacszorbagsuy.supabase.co"
+    },
+    {
+      "key": "notify_worker_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "notify_scheduler_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "notify_status_probe_approved",
+      "value": "false"
+    }
+  ],
+  "item": [
+    {
+      "name": "1 — Disabled mode and hosted DB (run first)",
+      "item": [
+        {
+          "name": "Database probe — unauthorized",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\",()=>pm.response.to.have.status(401));",
+                  "pm.test(\"Status UNAUTHORIZED\",()=>pm.expect(pm.response.json().status).to.eql(\"UNAUTHORIZED\"));",
+                  "pm.test('No sensitive fields',()=>{const b=pm.response.json(); ['destination','message_body','api_key','user_id','password','db_url','worker_token','scheduler_token'].forEach(k=>pm.expect(b).not.to.have.property(k));});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"action\":\"database_check\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{supabase_url}}/functions/v1/notify-lk-worker",
+              "host": [
+                "{{supabase_url}}"
+              ],
+              "path": [
+                "functions",
+                "v1",
+                "notify-lk-worker"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Database probe — scheduler denied",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\",()=>pm.response.to.have.status(401));",
+                  "pm.test(\"Status UNAUTHORIZED\",()=>pm.expect(pm.response.json().status).to.eql(\"UNAUTHORIZED\"));",
+                  "pm.test('No sensitive fields',()=>{const b=pm.response.json(); ['destination','message_body','api_key','user_id','password','db_url','worker_token','scheduler_token'].forEach(k=>pm.expect(b).not.to.have.property(k));});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "x-notify-scheduler-token",
+                "value": "{{notify_scheduler_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"action\":\"database_check\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{supabase_url}}/functions/v1/notify-lk-worker",
+              "host": [
+                "{{supabase_url}}"
+              ],
+              "path": [
+                "functions",
+                "v1",
+                "notify-lk-worker"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Database probe — extra fields rejected",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\",()=>pm.response.to.have.status(400));",
+                  "pm.test(\"Status INVALID_REQUEST\",()=>pm.expect(pm.response.json().status).to.eql(\"INVALID_REQUEST\"));",
+                  "pm.test('No sensitive fields',()=>{const b=pm.response.json(); ['destination','message_body','api_key','user_id','password','db_url','worker_token','scheduler_token'].forEach(k=>pm.expect(b).not.to.have.property(k));});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "x-notify-worker-token",
+                "value": "{{notify_worker_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"action\":\"database_check\",\"institute_id\":\"00000000-0000-4000-8000-000000000001\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{supabase_url}}/functions/v1/notify-lk-worker",
+              "host": [
+                "{{supabase_url}}"
+              ],
+              "path": [
+                "functions",
+                "v1",
+                "notify-lk-worker"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Database probe — verified read-only transaction",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\",()=>pm.response.to.have.status(200));",
+                  "pm.test(\"Status DATABASE_READY\",()=>pm.expect(pm.response.json().status).to.eql(\"DATABASE_READY\"));",
+                  "pm.test('No sensitive fields',()=>{const b=pm.response.json(); ['destination','message_body','api_key','user_id','password','db_url','worker_token','scheduler_token'].forEach(k=>pm.expect(b).not.to.have.property(k));});",
+                  "pm.test('Verified read-only identity, restricted permissions and commit',()=>{const b=pm.response.json(); ['read_only','worker_identity_verified','restricted_permissions_verified','commit_confirmed'].forEach(k=>pm.expect(b[k]).to.eql(true));});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "x-notify-worker-token",
+                "value": "{{notify_worker_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"action\":\"database_check\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{supabase_url}}/functions/v1/notify-lk-worker",
+              "host": [
+                "{{supabase_url}}"
+              ],
+              "path": [
+                "functions",
+                "v1",
+                "notify-lk-worker"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Provider status still disabled",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 503\",()=>pm.response.to.have.status(503));",
+                  "pm.test(\"Status STATUS_CHECK_DISABLED\",()=>pm.expect(pm.response.json().status).to.eql(\"STATUS_CHECK_DISABLED\"));",
+                  "pm.test('No sensitive fields',()=>{const b=pm.response.json(); ['destination','message_body','api_key','user_id','password','db_url','worker_token','scheduler_token'].forEach(k=>pm.expect(b).not.to.have.property(k));});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "x-notify-worker-token",
+                "value": "{{notify_worker_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"action\":\"status\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{supabase_url}}/functions/v1/notify-lk-worker",
+              "host": [
+                "{{supabase_url}}"
+              ],
+              "path": [
+                "functions",
+                "v1",
+                "notify-lk-worker"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Dispatch still disabled",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 503\",()=>pm.response.to.have.status(503));",
+                  "pm.test(\"Status DISPATCH_DISABLED\",()=>pm.expect(pm.response.json().status).to.eql(\"DISPATCH_DISABLED\"));",
+                  "pm.test('No sensitive fields',()=>{const b=pm.response.json(); ['destination','message_body','api_key','user_id','password','db_url','worker_token','scheduler_token'].forEach(k=>pm.expect(b).not.to.have.property(k));});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "x-notify-worker-token",
+                "value": "{{notify_worker_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"action\":\"dispatch\",\"delivery_id\":\"00000000-0000-4000-8000-000000000001\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{supabase_url}}/functions/v1/notify-lk-worker",
+              "host": [
+                "{{supabase_url}}"
+              ],
+              "path": [
+                "functions",
+                "v1",
+                "notify-lk-worker"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2 — Telemetry gate (status enabled, approval false)",
+      "item": [
+        {
+          "name": "Status telemetry approval required",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 503\",()=>pm.response.to.have.status(503));",
+                  "pm.test(\"Status STATUS_TELEMETRY_NOT_APPROVED\",()=>pm.expect(pm.response.json().status).to.eql(\"STATUS_TELEMETRY_NOT_APPROVED\"));",
+                  "pm.test('No sensitive fields',()=>{const b=pm.response.json(); ['destination','message_body','api_key','user_id','password','db_url','worker_token','scheduler_token'].forEach(k=>pm.expect(b).not.to.have.property(k));});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "x-notify-worker-token",
+                "value": "{{notify_worker_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"action\":\"status\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{supabase_url}}/functions/v1/notify-lk-worker",
+              "host": [
+                "{{supabase_url}}"
+              ],
+              "path": [
+                "functions",
+                "v1",
+                "notify-lk-worker"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3 — Approved account status only (manual opt-in)",
+      "item": [
+        {
+          "name": "Read Notify.lk account and balance",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('notify_status_probe_approved') !== 'true') { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\",()=>pm.response.to.have.status(200));",
+                  "pm.test(\"Status ACCOUNT_STATUS\",()=>pm.expect(pm.response.json().status).to.eql(\"ACCOUNT_STATUS\"));",
+                  "pm.test('No sensitive fields',()=>{const b=pm.response.json(); ['destination','message_body','api_key','user_id','password','db_url','worker_token','scheduler_token'].forEach(k=>pm.expect(b).not.to.have.property(k));});",
+                  "pm.test('Readiness is consistent with reported balance and active state',()=>{const b=pm.response.json(); pm.expect(b.active).to.be.a('boolean'); pm.expect(b.balance).to.be.a('number'); pm.expect(b.minimum_balance).to.be.a('number').and.above(0); pm.expect(b.ready).to.eql(b.active && b.balance>=b.minimum_balance);});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "x-notify-worker-token",
+                "value": "{{notify_worker_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"action\":\"status\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{supabase_url}}/functions/v1/notify-lk-worker",
+              "host": [
+                "{{supabase_url}}"
+              ],
+              "path": [
+                "functions",
+                "v1",
+                "notify-lk-worker"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

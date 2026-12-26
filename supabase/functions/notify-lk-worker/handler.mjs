@@ -37,13 +37,14 @@ async function readRequest(req) {
   const body=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));
   if(!body||typeof body!=="object"||Array.isArray(body))throw new Error("invalid shape");
   const keys=Object.keys(body).sort().join(",");
-  if(["status","tick"].includes(body.action)&&keys==="action")return body;
+  if(["status","tick","database_check"].includes(body.action)&&keys==="action")return body;
   if(body.action==="dispatch"&&keys==="action,delivery_id"&&typeof body.delivery_id==="string"&&UUID.test(body.delivery_id))return body;
   throw new Error("invalid shape");
 }
 const validProvider = c=>typeof c?.userId==="string"&&/^\d+$/.test(c.userId)&&typeof c.apiKey==="string"&&!!c.apiKey&&!/\s/.test(c.apiKey)&&c.senderId==="NotifyDEMO";
-const validScope = c=>validProvider(c)&&typeof c.instituteId==="string"&&UUID.test(c.instituteId)&&typeof c.destination==="string"&&NUMBER.test(c.destination)&&typeof c.minBalance==="number"&&Number.isFinite(c.minBalance)&&c.minBalance>0;
-const sameScope = (a,b)=>validScope(b)&&b.enabled===true&&b.statusCheckEnabled===true&&["instituteId","destination","senderId","userId","apiKey","minBalance","workerToken"].every(k=>a[k]===b[k]);
+const validBalanceFloor = c=>typeof c.minBalance==="number"&&Number.isFinite(c.minBalance)&&c.minBalance>0;
+const validScope = c=>validProvider(c)&&typeof c.instituteId==="string"&&UUID.test(c.instituteId)&&typeof c.destination==="string"&&NUMBER.test(c.destination)&&validBalanceFloor(c);
+const sameScope = (a,b)=>validScope(b)&&b.enabled===true&&b.statusCheckEnabled===true&&b.statusUrlTelemetryApproved===true&&["instituteId","destination","senderId","userId","apiKey","minBalance","workerToken"].every(k=>a[k]===b[k]);
 const validClaim = (c, scope, did)=>c?.status==="STARTED"&&c.may_send===true&&c.dispatch_mode==="NOTIFY_LK"&&c.institute_id===scope.instituteId&&typeof c.delivery_id==="string"&&UUID.test(c.delivery_id)&&(did===undefined||c.delivery_id===did)&&typeof c.attempt_id==="string"&&UUID.test(c.attempt_id)&&c.destination===scope.destination&&c.sender_id===scope.senderId&&typeof c.message_body==="string"&&typeof c.outcome_deadline==="string"&&Number.isFinite(Date.parse(c.outcome_deadline));
 
 /**
@@ -65,17 +66,28 @@ export function createNotifyLkWorkerHandler({readConfig,db,transport,now=Date.no
    try{body=await readRequest(req);}catch{return fail(400,"INVALID_REQUEST");}
    const scheduled=body.action==="tick";
    if(scheduled?!scheduler:!operator)return fail(401,"UNAUTHORIZED");
+   // Operator-only, independent of status/dispatch/schedule flags. The gateway
+   // must perform a read-only transaction and acknowledge COMMIT. Never claim.
+   if(body.action==="database_check"){
+    if(typeof db?.health!=="function")return fail(503,"DATABASE_CHECK_FAILED");
+    let healthy=false;
+    try{healthy=await db.health();}catch{/* never expose database errors */}
+    if(healthy!==true)return fail(503,"DATABASE_CHECK_FAILED");
+    return json(200,{status:"DATABASE_READY",read_only:true,worker_identity_verified:true,restricted_permissions_verified:true,commit_confirmed:true});
+   }
    if(body.action==="status"){
     if(config.statusCheckEnabled!==true)return fail(503,"STATUS_CHECK_DISABLED");
-    if(!validProvider(config)||typeof transport!=="function")return fail(503,"INVALID_CONFIGURATION");
+    if(config.statusUrlTelemetryApproved!==true)return fail(503,"STATUS_TELEMETRY_NOT_APPROVED");
+    if(!validProvider(config)||!validBalanceFloor(config)||typeof transport!=="function")return fail(503,"INVALID_CONFIGURATION");
     const result=await getNotifyLkAccountStatus({config,transport});
     if(result.outcome!=="AVAILABLE")return fail(503,"STATUS_UNCONFIRMED");
-    return json(200,{status:"ACCOUNT_STATUS",active:result.active,balance:result.balance});
+    return json(200,{status:"ACCOUNT_STATUS",active:result.active,balance:result.balance,minimum_balance:config.minBalance,ready:result.active&&result.balance>=config.minBalance});
    }
    if(config.enabled!==true)return fail(503,"DISPATCH_DISABLED");
    if(scheduled&&config.scheduleEnabled!==true)return fail(503,"SCHEDULE_DISABLED");
    if(config.statusCheckEnabled!==true||!validScope(config)||typeof transport!=="function"||!db||
       !["claim","check","record",...(scheduled?["tick"]:[])].every(k=>typeof db[k]==="function"))return fail(503,"INVALID_CONFIGURATION");
+   if(config.statusUrlTelemetryApproved!==true)return fail(503,"STATUS_TELEMETRY_NOT_APPROVED");
    // Positive preflight is not a guarantee of affordability or acceptance.
    const status=await getNotifyLkAccountStatus({config,transport});
    if(status.outcome!=="AVAILABLE")return fail(503,"STATUS_UNCONFIRMED");
