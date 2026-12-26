@@ -1,3 +1,4 @@
+import '../../students/data/student_repository.dart';
 import '../data/monthly_billing_repository.dart';
 import '../data/monthly_billing_intent_store.dart';
 import 'monthly_billing_screen.dart';
@@ -22,7 +23,8 @@ class FeeObligationScreen extends StatefulWidget {
     this.cashSource,this.intentStore,this.accountId,this.collectorId,
     this.historySource,this.receiptSource,this.cardSource,
     this.cardDocumentSource,this.canNotifyCards=false,
-    this.billingSource,this.billingStore,this.classes,this.isOwner=false});
+    this.billingSource,this.billingStore,this.classes,
+    this.billingStudents,this.isOwner=false});
   final FeeObligationSource source;
   final String instituteId,timezone;
   final CashPaymentSource? cashSource;
@@ -35,6 +37,7 @@ class FeeObligationScreen extends StatefulWidget {
   final MonthlyBillingSource? billingSource;
   final MonthlyBillingIntentStore? billingStore;
   final ClassSource? classes;
+  final StudentSource? billingStudents;
   final String? accountId,collectorId;
   @override
   State<FeeObligationScreen> createState()=>_FeeObligationScreenState();
@@ -169,7 +172,8 @@ class _FeeObligationScreenState extends State<FeeObligationScreen>{
             label:const Text('Fee obligations'))),
           Expanded(child:MonthlyBillingScreen(
             source:widget.billingSource!,store:widget.billingStore!,
-            classes:widget.classes!,accountId:widget.accountId!,
+            classes:widget.classes!,studentSource:widget.billingStudents,
+            accountId:widget.accountId!,
             instituteId:widget.instituteId,membershipId:widget.collectorId!,
             timezone:widget.timezone,onCommitted:_refresh)),
         ])

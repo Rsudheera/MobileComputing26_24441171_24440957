@@ -1,3 +1,4 @@
+import '../../students/data/student_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
@@ -12,9 +13,11 @@ class MonthlyBillingScreen extends StatefulWidget {
     required this.store, required this.accountId,
     required this.instituteId, required this.membershipId,
     required this.timezone, required this.onCommitted,
+    this.studentSource,
   });
 
   final MonthlyBillingSource source;
+  final StudentSource? studentSource;
   final ClassSource classes;
   final MonthlyBillingIntentStore store;
   final String accountId, instituteId, membershipId, timezone;
@@ -28,6 +31,7 @@ class _MonthlyBillingScreenState extends State<MonthlyBillingScreen>
     with WidgetsBindingObserver {
   final _selected = <String>{};
   List<ClassRecord> _classes = [];
+  final Map<String, String> _studentLabels = {};
   MonthlyBillingPreview? _preview;
   BillingBatchIntent? _pending;
   String? _message;
@@ -55,7 +59,8 @@ class _MonthlyBillingScreenState extends State<MonthlyBillingScreen>
         old.instituteId != widget.instituteId ||
         old.membershipId != widget.membershipId ||
         old.source != widget.source || old.classes != widget.classes ||
-        old.store != widget.store || old.timezone != widget.timezone) {
+        old.store != widget.store || old.timezone != widget.timezone ||
+        old.studentSource != widget.studentSource) {
       _selected.clear();
       _initialize();
     }
@@ -70,6 +75,7 @@ class _MonthlyBillingScreenState extends State<MonthlyBillingScreen>
           _preview = null;
           _pending = null;
           _classes = [];
+          _studentLabels.clear();
           _busy = false;
           _submitting = false;
           _loadFailed = true;
@@ -104,6 +110,7 @@ class _MonthlyBillingScreenState extends State<MonthlyBillingScreen>
       _pending = null;
       _message = null;
       _classes = [];
+      _studentLabels.clear();
       _loadFailed = false;
     });
     try {
@@ -143,6 +150,31 @@ class _MonthlyBillingScreenState extends State<MonthlyBillingScreen>
     });
   }
 
+  Future<void> _loadStudentLabels(MonthlyBillingPreview preview,
+      int epoch, String account, String institute, String membership) async {
+    final src = widget.studentSource;
+    if (src == null) return;
+    final remaining = preview.items.map((i) => i.studentId).toSet();
+    String? after;
+    // Directory is cursor-paged and tenant-scoped. Never request private
+    // guardian/contact fields for display; only use code and name.
+    for (var pageIndex = 0; pageIndex < 40 && remaining.isNotEmpty; pageIndex++) {
+      final page = await src.directory(
+        institute, search: '', status: 'ALL', after: after);
+      if (!_valid(epoch, account, institute, membership)) return;
+      for (final student in page.items) {
+        if (remaining.remove(student.id)) {
+          _studentLabels[student.id] = '${student.code} · ${student.name}';
+        }
+      }
+      if (!page.more) break;
+      after = page.next;
+    }
+  }
+
+  String _studentLabel(String studentId) =>
+      _studentLabels[studentId] ?? 'Student ID: $studentId';
+
   Future<void> _loadPreview() async {
     if (_busy || _submitting || _loadFailed || _pending != null || _selected.isEmpty) return;
     final epoch = ++_epoch;
@@ -162,7 +194,17 @@ class _MonthlyBillingScreenState extends State<MonthlyBillingScreen>
       if (month != _month ||
           classes.toSet().difference(_selected).isNotEmpty ||
           _selected.difference(classes.toSet()).isNotEmpty) return;
-      setState(() => _preview = result);
+      try {
+        await _loadStudentLabels(result, epoch, account, institute, membership);
+      } catch (_) {
+        if (_valid(epoch, account, institute, membership)) {
+          setState(() => _message = 'Student names unavailable. '
+              'Verify each displayed student ID before confirming billing.');
+        }
+      }
+      if (_valid(epoch, account, institute, membership)) {
+        setState(() => _preview = result);
+      }
     } catch (error) {
       if (_valid(epoch, account, institute, membership)) {
         setState(() => _message = billingBatchFailure(error));
@@ -344,7 +386,7 @@ class _MonthlyBillingScreenState extends State<MonthlyBillingScreen>
             for (final item in p.items)
               Card(child: ListTile(
                 title: Text('${_classes.where((c) => c.id == item.classId).isEmpty ? item.classId : _classes.firstWhere((c) => c.id == item.classId).details.name}'
-                  ' · Student ID: ${item.studentId}'),
+                  ' · ${_studentLabel(item.studentId)}'),
                 subtitle: Text('Status: ${item.status}'
                     '${item.amount == null ? '' : ' · LKR ${item.amount}'}'
                     '${item.reason == null ? '' : ' · ${item.reason}'}'
