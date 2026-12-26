@@ -42,3 +42,7 @@ verify_jwt = true
 
 [functions.class-card]
 verify_jwt = true
+
+# Dedicated machine tokens validated in handler; not a user JWT endpoint.
+[functions.notify-lk-worker]
+verify_jwt = false
