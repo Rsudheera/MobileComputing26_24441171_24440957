@@ -73,3 +73,37 @@ test("ambiguous provider outcome recorded once; ambiguous record never resends",
  const f=fixture({sendError:true});assert.equal((await run(f)).body.outcome,"UNKNOWN");assert.deepEqual(f.calls,["status","claim","check","send","record"]);
  const g=fixture({recordError:true});assert.deepEqual(await run(g),{http:503,body:{status:"OUTCOME_UNCONFIRMED"}});assert.deepEqual(g.calls,["status","claim","check","send","record"]);
 });
+
+const schedulerToken="schedule_only_abcdefghijklmnopqrstuvwxyz_1234567890";
+function tickFixture(options={}){
+ const calls=[];let config={...cfg,schedulerToken,scheduleEnabled:true,...options.config};
+ const db={
+  claim:async()=>{throw new Error("manual claim not permitted");},
+  tick:async input=>{calls.push("tick");assert.deepEqual(input,{instituteId:i,destination:cfg.destination});return options.claim??{status:"NOT_DUE",may_send:false};},
+  check:async()=>{calls.push("check");return true;},
+  record:async input=>{calls.push("record");return {status:"RECORDED",attempt_id:aid,outcome:input.outcome,dispatch_mode:"NOTIFY_LK"};}
+ };
+ const transport=async(url)=>{if(new URL(url).pathname.endsWith("/status")){calls.push("status");return {status:200,text:async()=> '{"status":"success","data":{"active":true,"acc_balance":20}}'};}calls.push("send");return {status:200,text:async()=> '{"status":"success","data":"Sent"}'};};
+ const handle=createNotifyLkWorkerHandler({readConfig:()=>config,db,transport,now:()=>time});
+ const request=(body={action:"tick"},header="x-notify-scheduler-token",value=schedulerToken)=>new Request("https://example.invalid",{method:"POST",headers:{"content-type":"application/json",[header]:value},body:JSON.stringify(body)});
+ return {calls,handle,request};
+}
+test("scheduler token scoped to tick and disabled schedule never calls provider",async()=>{
+ for(const [options,body,header,value,code] of [
+  [{},{action:"dispatch",delivery_id:did},undefined,undefined,"UNAUTHORIZED"],
+  [{},{action:"status"},undefined,undefined,"UNAUTHORIZED"],
+  [{},{action:"tick"},"x-notify-worker-token",token,"UNAUTHORIZED"],
+  [{config:{scheduleEnabled:false}},undefined,undefined,undefined,"SCHEDULE_DISABLED"],
+  [{config:{schedulerToken:token}},undefined,"x-notify-scheduler-token",token,"UNAUTHORIZED"]
+ ]){const f=tickFixture(options);assert.equal((await run(f,f.request(body,header,value))).body.status,code);assert.deepEqual(f.calls,[]);}
+});
+test("scheduled tick no work, budget or uncertain outcome never sends",async()=>{
+ for(const status of ["NOT_DUE","NO_WORK","REVIEW_REQUIRED","BUDGET_EXHAUSTED","BUSY"]){
+  const f=tickFixture({claim:{status,may_send:false}});assert.equal((await run(f,f.request())).body.status,status);assert.deepEqual(f.calls,["status","tick"]);
+ }
+});
+test("scheduled tick processes one freshly committed scoped claim",async()=>{
+ const f=tickFixture({claim:{status:"STARTED",may_send:true,dispatch_mode:"NOTIFY_LK",institute_id:i,delivery_id:did,attempt_id:aid,destination:cfg.destination,sender_id:cfg.senderId,message_body:"Synthetic SMS",outcome_deadline:new Date(time+120000).toISOString()}});
+ assert.equal((await run(f,f.request())).body.outcome,"ACCEPTED");
+ assert.deepEqual(f.calls,["status","tick","check","send","record"]);
+});

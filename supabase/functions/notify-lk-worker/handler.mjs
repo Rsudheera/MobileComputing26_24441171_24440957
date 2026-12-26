@@ -1,5 +1,4 @@
-// Dependency-free HTTP worker core. No Deno entrypoint or database credentials.
-// A future runtime injects a dedicated DB gateway. Never log request/payload/URLs.
+// Dependency-free HTTP worker core. Runtime injects dedicated DB gateway. Never log request/payload/URLs.
 import { getNotifyLkAccountStatus, sendNotifyLkSms } from "../_shared/notify-lk.mjs";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -38,14 +37,14 @@ async function readRequest(req) {
   const body=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));
   if(!body||typeof body!=="object"||Array.isArray(body))throw new Error("invalid shape");
   const keys=Object.keys(body).sort().join(",");
-  if(body.action==="status"&&keys==="action")return body;
+  if(["status","tick"].includes(body.action)&&keys==="action")return body;
   if(body.action==="dispatch"&&keys==="action,delivery_id"&&typeof body.delivery_id==="string"&&UUID.test(body.delivery_id))return body;
   throw new Error("invalid shape");
 }
 const validProvider = c=>typeof c?.userId==="string"&&/^\d+$/.test(c.userId)&&typeof c.apiKey==="string"&&!!c.apiKey&&!/\s/.test(c.apiKey)&&c.senderId==="NotifyDEMO";
 const validScope = c=>validProvider(c)&&typeof c.instituteId==="string"&&UUID.test(c.instituteId)&&typeof c.destination==="string"&&NUMBER.test(c.destination)&&typeof c.minBalance==="number"&&Number.isFinite(c.minBalance)&&c.minBalance>0;
 const sameScope = (a,b)=>validScope(b)&&b.enabled===true&&b.statusCheckEnabled===true&&["instituteId","destination","senderId","userId","apiKey","minBalance","workerToken"].every(k=>a[k]===b[k]);
-const validClaim = (c, scope, did)=>c?.status==="STARTED"&&c.may_send===true&&c.dispatch_mode==="NOTIFY_LK"&&c.institute_id===scope.instituteId&&c.delivery_id===did&&typeof c.attempt_id==="string"&&UUID.test(c.attempt_id)&&c.destination===scope.destination&&c.sender_id===scope.senderId&&typeof c.message_body==="string"&&typeof c.outcome_deadline==="string"&&Number.isFinite(Date.parse(c.outcome_deadline));
+const validClaim = (c, scope, did)=>c?.status==="STARTED"&&c.may_send===true&&c.dispatch_mode==="NOTIFY_LK"&&c.institute_id===scope.instituteId&&typeof c.delivery_id==="string"&&UUID.test(c.delivery_id)&&(did===undefined||c.delivery_id===did)&&typeof c.attempt_id==="string"&&UUID.test(c.attempt_id)&&c.destination===scope.destination&&c.sender_id===scope.senderId&&typeof c.message_body==="string"&&typeof c.outcome_deadline==="string"&&Number.isFinite(Date.parse(c.outcome_deadline));
 
 /**
  * db.claim({instituteId,deliveryId,destination}): resolves ONLY after known commit.
@@ -59,9 +58,13 @@ export function createNotifyLkWorkerHandler({readConfig,db,transport,now=Date.no
    if(req.method!=="POST")return fail(405,"METHOD_NOT_ALLOWED");
    const config=readConfig();
    if(!validToken(config?.workerToken))return fail(503,"WORKER_UNCONFIGURED");
-   if(!await tokenMatches(config.workerToken,req.headers.get("x-notify-worker-token")))return fail(401,"UNAUTHORIZED");
+   const operator=await tokenMatches(config.workerToken,req.headers.get("x-notify-worker-token"));
+   const scheduler=config.schedulerToken!==config.workerToken&&await tokenMatches(config.schedulerToken,req.headers.get("x-notify-scheduler-token"));
+   if(!operator&&!scheduler)return fail(401,"UNAUTHORIZED");
    let body;
    try{body=await readRequest(req);}catch{return fail(400,"INVALID_REQUEST");}
+   const scheduled=body.action==="tick";
+   if(scheduled?!scheduler:!operator)return fail(401,"UNAUTHORIZED");
    if(body.action==="status"){
     if(config.statusCheckEnabled!==true)return fail(503,"STATUS_CHECK_DISABLED");
     if(!validProvider(config)||typeof transport!=="function")return fail(503,"INVALID_CONFIGURATION");
@@ -70,18 +73,20 @@ export function createNotifyLkWorkerHandler({readConfig,db,transport,now=Date.no
     return json(200,{status:"ACCOUNT_STATUS",active:result.active,balance:result.balance});
    }
    if(config.enabled!==true)return fail(503,"DISPATCH_DISABLED");
+   if(scheduled&&config.scheduleEnabled!==true)return fail(503,"SCHEDULE_DISABLED");
    if(config.statusCheckEnabled!==true||!validScope(config)||typeof transport!=="function"||!db||
-      !["claim","check","record"].every(k=>typeof db[k]==="function"))return fail(503,"INVALID_CONFIGURATION");
+      !["claim","check","record",...(scheduled?["tick"]:[])].every(k=>typeof db[k]==="function"))return fail(503,"INVALID_CONFIGURATION");
    // Positive preflight is not a guarantee of affordability or acceptance.
    const status=await getNotifyLkAccountStatus({config,transport});
    if(status.outcome!=="AVAILABLE")return fail(503,"STATUS_UNCONFIRMED");
    if(!status.active||status.balance<config.minBalance)return fail(503,"ACCOUNT_NOT_READY");
-   if(!sameScope(config,readConfig()))return fail(503,"CONFIGURATION_CHANGED");
+   const stillEnabled=()=>{const current=readConfig();return sameScope(config,current)&&(!scheduled||(current.scheduleEnabled===true&&current.schedulerToken===config.schedulerToken));};
+   if(!stillEnabled())return fail(503,"CONFIGURATION_CHANGED");
    const scope={instituteId:config.instituteId,destination:config.destination};
    let claim;
-   try{claim=await db.claim({...scope,deliveryId:body.delivery_id});}
+   try{claim=scheduled?await db.tick(scope):await db.claim({...scope,deliveryId:body.delivery_id});}
    catch{return fail(503,"CLAIM_UNCONFIRMED");}
-   if(claim?.may_send===false&&["NOT_AUTHORIZED","NO_WORK","BLOCKED"].includes(claim.status))return json(200,{status:claim.status});
+   if(claim?.may_send===false&&["NOT_AUTHORIZED","NO_WORK","BLOCKED",...(scheduled?["NOT_DUE","BUSY","REVIEW_REQUIRED","BUDGET_EXHAUSTED"]:[])].includes(claim.status))return json(200,{status:claim.status});
    if(!validClaim(claim,config,body.delivery_id))return fail(503,"CLAIM_UNCONFIRMED");
    const attempt={...scope,attemptId:claim.attempt_id};
    const record=async outcome=>{
@@ -94,10 +99,10 @@ export function createNotifyLkWorkerHandler({readConfig,db,transport,now=Date.no
    // Reserve time for the adapter's 10s timeout. No external send if stale,
    // scope changed or final consent/source/disable check fails.
    const deadline=Date.parse(claim.outcome_deadline);
-   if(deadline-now()<=10000||!sameScope(config,readConfig()))return await record("NOT_ATTEMPTED");
+   if(deadline-now()<=10000||!stillEnabled())return await record("NOT_ATTEMPTED");
    let checked=false;
    try{checked=await db.check(attempt);}catch{/* no handoff */}
-   if(checked!==true||deadline-now()<=10000||!sameScope(config,readConfig()))return await record("NOT_ATTEMPTED");
+   if(checked!==true||deadline-now()<=10000||!stillEnabled())return await record("NOT_ATTEMPTED");
    let outcome="UNKNOWN";
    try{
     const sent=await sendNotifyLkSms({config,destination:claim.destination,message:claim.message_body,transport});

@@ -18,3 +18,22 @@ jobs:
         run: node --test supabase/functions/_shared/notify-lk.test.mjs
       - name: Test protected Notify.lk worker core with mocked dependencies
         run: node --test supabase/functions/notify-lk-worker/handler.test.mjs
+      - name: Test committed database gateway
+        run: node --test supabase/functions/notify-lk-worker/gateway.test.mjs
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.2.12
+      - name: Resolve pinned Edge dependency and check runtime
+        working-directory: supabase/functions/notify-lk-worker
+        shell: bash
+        run: |
+          set -euo pipefail
+          if test -f deno.lock; then
+            deno cache --frozen index.ts
+          else
+            deno cache --lock=deno.lock index.ts
+            echo 'MSG05_DENO_LOCK_BEGIN'
+            cat deno.lock
+            echo 'MSG05_DENO_LOCK_END'
+          fi
+          deno check --frozen index.ts

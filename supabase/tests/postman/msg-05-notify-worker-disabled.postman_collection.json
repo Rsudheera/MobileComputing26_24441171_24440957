@@ -1,0 +1,314 @@
+{
+  "info": {
+    "name": "MSG-05.3 — Notify.lk worker disabled acceptance",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "supabase_url",
+      "value": "https://gbyvposqacszorbagsuy.supabase.co"
+    },
+    {
+      "key": "notify_worker_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "notify_scheduler_token",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Unauthenticated rejected",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\",()=>pm.response.to.have.status(401));",
+              "pm.test(\"Status UNAUTHORIZED\",()=>pm.expect(pm.response.json().status).to.eql(\"UNAUTHORIZED\"));",
+              "pm.test('No payload',()=>{const b=pm.response.json(); pm.expect(b).not.to.have.property('destination'); pm.expect(b).not.to.have.property('message_body');});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"action\":\"status\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{supabase_url}}/functions/v1/notify-lk-worker",
+          "host": [
+            "{{supabase_url}}"
+          ],
+          "path": [
+            "functions",
+            "v1",
+            "notify-lk-worker"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Operator invalid input",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\",()=>pm.response.to.have.status(400));",
+              "pm.test(\"Status INVALID_REQUEST\",()=>pm.expect(pm.response.json().status).to.eql(\"INVALID_REQUEST\"));",
+              "pm.test('No payload',()=>{const b=pm.response.json(); pm.expect(b).not.to.have.property('destination'); pm.expect(b).not.to.have.property('message_body');});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "x-notify-worker-token",
+            "value": "{{notify_worker_token}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"action\":\"dispatch\",\"delivery_id\":\"invalid\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{supabase_url}}/functions/v1/notify-lk-worker",
+          "host": [
+            "{{supabase_url}}"
+          ],
+          "path": [
+            "functions",
+            "v1",
+            "notify-lk-worker"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Status check disabled",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 503\",()=>pm.response.to.have.status(503));",
+              "pm.test(\"Status STATUS_CHECK_DISABLED\",()=>pm.expect(pm.response.json().status).to.eql(\"STATUS_CHECK_DISABLED\"));",
+              "pm.test('No payload',()=>{const b=pm.response.json(); pm.expect(b).not.to.have.property('destination'); pm.expect(b).not.to.have.property('message_body');});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "x-notify-worker-token",
+            "value": "{{notify_worker_token}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"action\":\"status\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{supabase_url}}/functions/v1/notify-lk-worker",
+          "host": [
+            "{{supabase_url}}"
+          ],
+          "path": [
+            "functions",
+            "v1",
+            "notify-lk-worker"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Dispatch disabled — never sends",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 503\",()=>pm.response.to.have.status(503));",
+              "pm.test(\"Status DISPATCH_DISABLED\",()=>pm.expect(pm.response.json().status).to.eql(\"DISPATCH_DISABLED\"));",
+              "pm.test('No payload',()=>{const b=pm.response.json(); pm.expect(b).not.to.have.property('destination'); pm.expect(b).not.to.have.property('message_body');});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "x-notify-worker-token",
+            "value": "{{notify_worker_token}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"action\":\"dispatch\",\"delivery_id\":\"00000000-0000-4000-8000-000000000001\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{supabase_url}}/functions/v1/notify-lk-worker",
+          "host": [
+            "{{supabase_url}}"
+          ],
+          "path": [
+            "functions",
+            "v1",
+            "notify-lk-worker"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Scheduler cannot invoke operator status",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\",()=>pm.response.to.have.status(401));",
+              "pm.test(\"Status UNAUTHORIZED\",()=>pm.expect(pm.response.json().status).to.eql(\"UNAUTHORIZED\"));",
+              "pm.test('No payload',()=>{const b=pm.response.json(); pm.expect(b).not.to.have.property('destination'); pm.expect(b).not.to.have.property('message_body');});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "x-notify-scheduler-token",
+            "value": "{{notify_scheduler_token}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"action\":\"status\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{supabase_url}}/functions/v1/notify-lk-worker",
+          "host": [
+            "{{supabase_url}}"
+          ],
+          "path": [
+            "functions",
+            "v1",
+            "notify-lk-worker"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Scheduled dispatch disabled",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 503\",()=>pm.response.to.have.status(503));",
+              "pm.test(\"Status DISPATCH_DISABLED\",()=>pm.expect(pm.response.json().status).to.eql(\"DISPATCH_DISABLED\"));",
+              "pm.test('No payload',()=>{const b=pm.response.json(); pm.expect(b).not.to.have.property('destination'); pm.expect(b).not.to.have.property('message_body');});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "x-notify-scheduler-token",
+            "value": "{{notify_scheduler_token}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"action\":\"tick\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{supabase_url}}/functions/v1/notify-lk-worker",
+          "host": [
+            "{{supabase_url}}"
+          ],
+          "path": [
+            "functions",
+            "v1",
+            "notify-lk-worker"
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+name: Notify.lk controlled development tick
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '*/5 * * * *'
+permissions:
+  contents: read
+concurrency:
+  group: notify-lk-development-tick
+  cancel-in-progress: false
+jobs:
+  tick:
+    if: vars.NOTIFY_LK_SCHEDULE_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    environment: notify-lk-development
+    steps:
+      - name: Invoke a single protected tick
+        env:
+          TICK_TOKEN: ${{ secrets.NOTIFY_LK_SCHEDULER_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$TICK_TOKEN" =~ ^[A-Za-z0-9_-]{43,128}$ ]] || { echo "Scheduler token unavailable"; exit 1; }
+          status=$(curl --silent --show-error --max-time 90 --retry 0 --proto '=https' -o /dev/null -w '%{http_code}' \
+            -H 'Content-Type: application/json' -H "x-notify-scheduler-token: $TICK_TOKEN" \
+            --data '{"action":"tick"}' 'https://gbyvposqacszorbagsuy.supabase.co/functions/v1/notify-lk-worker')
+          echo "Worker HTTP status: $status (not a handset delivery confirmation)"
+          [[ "$status" == 200 ]]
