@@ -28,12 +28,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if test -f deno.lock; then
-            deno cache --frozen index.ts
-          else
-            deno cache --lock=deno.lock index.ts
-            echo 'MSG05_DENO_LOCK_BEGIN'
-            cat deno.lock
-            echo 'MSG05_DENO_LOCK_END'
-          fi
+          test -f deno.lock
+          deno cache --frozen index.ts
           deno check --frozen index.ts
