@@ -153,7 +153,7 @@ class _FeeObligationScreenState extends State<FeeObligationScreen>{
             Text('Paid class fee · ${entry.periodStart}',
                 style: Theme.of(context).textTheme.bodyMedium),
             ClassCardPanel(
-              key: ValueKey('card-page-${institute}-${entry.id}'),
+              key: ValueKey('card-page-$institute-${entry.id}'),
               source: source,
               instituteId: institute,
               documents: widget.cardDocumentSource,
