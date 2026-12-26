@@ -830,7 +830,7 @@ jobs:
           PG_CONTAINER: ${{ job.services.postgres.id }}
         run: |
           set -euo pipefail
-          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci -1 < supabase/migrations/20261226101901_msg_05_live_dispatch_fence.sql
+          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci -1 < supabase/migrations/20261226103532_msg_05_live_dispatch_fence.sql
           # The source writer uses transaction-start time (now()); exercise
           # activation and producer transactions on an isolated disposable clone.
           docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres -c "create database msg05_ci template cls02_ci"
