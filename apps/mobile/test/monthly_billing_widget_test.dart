@@ -108,6 +108,14 @@ void wide(WidgetTester tester) {
   addTearDown(tester.view.resetDevicePixelRatio);
 }
 
+Future<void> reveal(WidgetTester tester, String key) async {
+  final finder = find.byKey(ValueKey(key));
+  await tester.scrollUntilVisible(
+    finder, 250, scrollable: find.byType(Scrollable).first,
+    maxScrolls: 25);
+  await tester.ensureVisible(finder);
+}
+
 void main() {
   testWidgets('preview is read-only; explicit confirmation saves and refreshes',
       (tester) async {
@@ -122,8 +130,7 @@ void main() {
     expect(fake.previews, 1);
     expect(fake.writes, 0);
     expect(find.textContaining('Ready: 1'), findsOneWidget);
-    await tester.ensureVisible(find.byKey(
-        const ValueKey('generate-monthly-billing')));
+    await reveal(tester, 'generate-monthly-billing');
     await tester.tap(find.byKey(
         const ValueKey('generate-monthly-billing')));
     await tester.pumpAndSettle();
@@ -146,6 +153,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('bill-class-class-1')));
     await tester.tap(find.byKey(const ValueKey('preview-monthly-billing')));
     await tester.pumpAndSettle();
+    await reveal(tester, 'generate-monthly-billing');
     final button = tester.widget<FilledButton>(
       find.byKey(const ValueKey('generate-monthly-billing')));
     expect(button.onPressed, isNull);
@@ -162,8 +170,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('bill-class-class-1')));
     await tester.tap(find.byKey(const ValueKey('preview-monthly-billing')));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.byKey(
-      const ValueKey('generate-monthly-billing')));
+    await reveal(tester, 'generate-monthly-billing');
     await tester.tap(find.byKey(
       const ValueKey('generate-monthly-billing')));
     await tester.pumpAndSettle();
@@ -175,8 +182,7 @@ void main() {
     expect(find.byKey(const ValueKey('preview-monthly-billing')),
       findsNothing);
     fake.offline = false;
-    await tester.ensureVisible(find.byKey(
-      const ValueKey('retry-exact-billing')));
+    await reveal(tester, 'retry-exact-billing');
     await tester.tap(find.byKey(const ValueKey('retry-exact-billing')));
     await tester.pumpAndSettle();
     expect(fake.writes, 2);
