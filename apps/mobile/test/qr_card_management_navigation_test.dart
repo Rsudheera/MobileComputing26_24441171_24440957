@@ -84,8 +84,8 @@ void main() {
     await tester.pumpWidget(app(cards));
     await tester.pumpAndSettle();
     final open = find.byKey(const ValueKey('open-qr-cards-paid-obligation'));
-    await tester.scrollUntilVisible(open, 200,
-      scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(open);
+    await tester.pumpAndSettle();
     await tester.tap(open);
     await tester.pumpAndSettle();
 
@@ -109,8 +109,8 @@ void main() {
     await tester.pumpWidget(app(cards));
     await tester.pumpAndSettle();
     final open = find.byKey(const ValueKey('open-qr-cards-paid-obligation'));
-    await tester.scrollUntilVisible(open, 200,
-      scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(open);
+    await tester.pumpAndSettle();
     await tester.tap(open);
     await tester.pumpAndSettle();
     expect(find.textContaining('Unable to confirm card operation'),
