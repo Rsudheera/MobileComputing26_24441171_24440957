@@ -64,6 +64,9 @@ class MonthlyBillingPreview {
       throw const FormatException('Invalid monthly billing preview');
     }
     final ids = (data['class_ids'] as List).cast<String>();
+    if (ids.isEmpty || ids.length > 20) {
+      throw const FormatException('Invalid batch class limit');
+    }
     if (ids.toSet().length != ids.length ||
         ids.toSet().difference(selectedClassIds.toSet()).isNotEmpty ||
         selectedClassIds.toSet().difference(ids.toSet()).isNotEmpty) {

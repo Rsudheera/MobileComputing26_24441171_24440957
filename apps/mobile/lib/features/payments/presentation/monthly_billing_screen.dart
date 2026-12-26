@@ -31,7 +31,7 @@ class _MonthlyBillingScreenState extends State<MonthlyBillingScreen>
   MonthlyBillingPreview? _preview;
   BillingBatchIntent? _pending;
   String? _message;
-  bool _busy = true, _submitting = false;
+  bool _busy = true, _submitting = false, _loadFailed = false;
   int _epoch = 0;
 
   String get _month {
@@ -72,6 +72,7 @@ class _MonthlyBillingScreenState extends State<MonthlyBillingScreen>
           _classes = [];
           _busy = false;
           _submitting = false;
+          _loadFailed = true;
           _message = 'Billing view expired after interruption. '
               'Reopen to reconcile any pending generation request.';
         });
@@ -103,6 +104,7 @@ class _MonthlyBillingScreenState extends State<MonthlyBillingScreen>
       _pending = null;
       _message = null;
       _classes = [];
+      _loadFailed = false;
     });
     try {
       // Refuse any new preview/write if pending secure storage cannot be read.
@@ -114,8 +116,11 @@ class _MonthlyBillingScreenState extends State<MonthlyBillingScreen>
       setState(() => _classes = classes.where((c) => !c.archived).toList());
     } catch (_) {
       if (_valid(epoch, account, institute, membership)) {
-        setState(() => _message = 'Billing setup or pending request could '
-            'not be loaded. Reopen when online; do not generate fees.');
+        setState(() {
+          _loadFailed = true;
+          _message = 'Billing setup or pending request could '
+            'not be loaded. Reopen when online; do not generate fees.';
+        });
       }
       return;
     } finally {
@@ -126,7 +131,7 @@ class _MonthlyBillingScreenState extends State<MonthlyBillingScreen>
   }
 
   void _toggleClass(String classId, bool selected) {
-    if (_busy || _submitting || _pending != null) return;
+    if (_busy || _submitting || _loadFailed || _pending != null) return;
     setState(() {
       if (selected && _selected.length < 20) {
         _selected.add(classId);
@@ -139,7 +144,7 @@ class _MonthlyBillingScreenState extends State<MonthlyBillingScreen>
   }
 
   Future<void> _loadPreview() async {
-    if (_busy || _submitting || _pending != null || _selected.isEmpty) return;
+    if (_busy || _submitting || _loadFailed || _pending != null || _selected.isEmpty) return;
     final epoch = ++_epoch;
     final account = widget.accountId;
     final institute = widget.instituteId;
@@ -171,7 +176,7 @@ class _MonthlyBillingScreenState extends State<MonthlyBillingScreen>
 
   Future<void> _confirmGenerate() async {
     final preview = _preview;
-    if (_busy || _submitting || _pending != null ||
+    if (_busy || _submitting || _loadFailed || _pending != null ||
         preview == null || !preview.canGenerate ||
         preview.month != _month ||
         preview.classIds.toSet().difference(_selected).isNotEmpty ||
@@ -313,13 +318,13 @@ class _MonthlyBillingScreenState extends State<MonthlyBillingScreen>
             CheckboxListTile(
               key: ValueKey('bill-class-${entry.id}'),
               value: _selected.contains(entry.id),
-              onChanged: _busy || _submitting ||
+              onChanged: _busy || _submitting || _loadFailed ||
                   (!_selected.contains(entry.id) && _selected.length >= 20)
                   ? null : (v) => _toggleClass(entry.id, v == true),
               title: Text('${entry.details.code} · ${entry.details.name}')),
           FilledButton(
             key: const ValueKey('preview-monthly-billing'),
-            onPressed: _busy || _submitting || _selected.isEmpty
+            onPressed: _busy || _submitting || _loadFailed || _selected.isEmpty
                 ? null : _loadPreview,
             child: const Text('Preview monthly obligations')),
           if (p != null) ...[
@@ -343,7 +348,8 @@ class _MonthlyBillingScreenState extends State<MonthlyBillingScreen>
                 subtitle: Text('Status: ${item.status}'
                     '${item.amount == null ? '' : ' · LKR ${item.amount}'}'
                     '${item.reason == null ? '' : ' · ${item.reason}'}'
-                    '${item.preview == null ? '' : ' · Scheduled days: ${item.preview!['scheduled_days']}; Eligible days: ${item.preview!['eligible_days']}'}'),
+                    '${item.preview == null ? '' : ' · Scheduled days: ${item.preview!['scheduled_days']}; Eligible days: ${item.preview!['eligible_days']}'}'
+                    '${item.preview == null ? '' : ' · Dates: ${item.preview!['scheduled_dates']}'}'),
               )),
             if (p.blocked > 0)
               const Text('Resolve all BLOCKED items before generating. '
@@ -353,7 +359,7 @@ class _MonthlyBillingScreenState extends State<MonthlyBillingScreen>
                   'Existing and skipped items are not charged again.'),
             FilledButton(
               key: const ValueKey('generate-monthly-billing'),
-              onPressed: _busy || _submitting || !p.canGenerate
+              onPressed: _busy || _submitting || _loadFailed || !p.canGenerate
                   ? null : _confirmGenerate,
               child: const Text('Review calendar and generate fees')),
           ],

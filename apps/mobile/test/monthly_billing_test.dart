@@ -62,7 +62,7 @@ void main() {
     expect(() => parse({...quote(), 'binding': true}),
       throwsFormatException);
     expect(() => parse({...quote(), 'items': [
-      ...quote()['items'] as List, ...quote()['items'] as List
+      ...(quote()['items'] as List), ...(quote()['items'] as List)
     ]}), throwsFormatException);
   });
 
