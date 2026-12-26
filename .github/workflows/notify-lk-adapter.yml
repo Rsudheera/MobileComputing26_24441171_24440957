@@ -16,3 +16,5 @@ jobs:
           node-version: '22'
       - name: Test Notify.lk transport with synthetic responses
         run: node --test supabase/functions/_shared/notify-lk.test.mjs
+      - name: Test protected Notify.lk worker core with mocked dependencies
+        run: node --test supabase/functions/notify-lk-worker/handler.test.mjs
