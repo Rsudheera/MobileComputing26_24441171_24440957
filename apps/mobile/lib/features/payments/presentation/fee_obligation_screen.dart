@@ -140,6 +140,34 @@ class _FeeObligationScreenState extends State<FeeObligationScreen>{
       if(mounted&&epoch==_epoch){setState(()=>_loadingMore=false);}
     }
   }
+  Future<void> _openCardManagement(ObligationEntry entry) async {
+    final source = widget.cardSource;
+    if (source == null || entry.settlement != 'PAID') return;
+    final institute = widget.instituteId;
+    await Navigator.of(context).push<void>(MaterialPageRoute(
+      builder: (_) => Scaffold(
+        appBar: AppBar(title: const Text('QR card management')),
+        body: SafeArea(child: Center(child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 720),
+          child: ListView(padding: const EdgeInsets.all(16), children: [
+            Text('Paid class fee · ${entry.periodStart}',
+                style: Theme.of(context).textTheme.bodyMedium),
+            ClassCardPanel(
+              key: ValueKey('card-page-$institute-${entry.id}'),
+              source: source,
+              instituteId: institute,
+              documents: widget.cardDocumentSource,
+              canNotify: widget.canNotifyCards,
+              obligationId: entry.id,
+              studentLabel: '${entry.studentCode} · ${entry.studentName}',
+              classLabel: '${entry.classCode} · ${entry.className}',
+            ),
+          ]),
+        ))),
+      ),
+    ));
+  }
+
   void _toggleCash(ObligationEntry entry,bool checked){
     if(!entry.canCollect){return;}
     if(checked&&_selectedPaymentStudent!=null&&_selectedPaymentStudent!=entry.studentId){
@@ -278,13 +306,11 @@ class _FeeObligationScreenState extends State<FeeObligationScreen>{
                     title:const Text('Select for full cash payment'),
                     onChanged:(v)=>_toggleCash(entry,v??false),controlAffinity:ListTileControlAffinity.leading),
                 if(entry.settlement=='PAID'&&widget.cardSource!=null)
-                  ExpansionTile(title:const Text('QR card management'),
-                    children:[ClassCardPanel(
-                      key:ValueKey('card-${widget.instituteId}-${entry.id}'),
-                      source:widget.cardSource!,instituteId:widget.instituteId,
-                      documents:widget.cardDocumentSource,canNotify:widget.canNotifyCards,
-                      obligationId:entry.id,
-                      studentLabel:entry.studentName,classLabel:entry.className)]),
+                  OutlinedButton.icon(
+                    key:ValueKey('open-qr-cards-${entry.id}'),
+                    onPressed:()=>_openCardManagement(entry),
+                    icon:const Icon(Icons.qr_code),
+                    label:const Text('QR card management')),
                 Wrap(spacing:4,children:[
                   TextButton(onPressed:()=>_scopeStudent(entry),
                     child:const Text('Filter to student')),
