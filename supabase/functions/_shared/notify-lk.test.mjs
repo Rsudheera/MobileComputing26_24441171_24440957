@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { sendNotifyLkSms, getNotifyLkAccountStatus } from "./notify-lk.mjs";
+import { sendNotifyLkSms, getNotifyLkAccountStatus, runNotifyLkTelemetryCanary } from "./notify-lk.mjs";
 
 const config = { enabled: true, userId: "12345", apiKey: "fake-test-secret", senderId: "NotifyDEMO" };
 const input = { config, destination: "+94771234567", message: "Synthetic receipt R-01 & LKR 1000" };
@@ -95,4 +95,35 @@ test("status errors and malformed evidence are unknown and redacted", async () =
     assert.equal(result.balance,null);
     assert.ok(!JSON.stringify(result).includes(config.apiKey));
   }
+});
+
+test("telemetry canary uses identical status transport with only generated dummy credentials",async()=>{
+ let calls=0,discarded=0;
+ const result=await runNotifyLkTelemetryCanary({config:{userId:"12345",apiKey:"real-test-secret"},transport:async(url,options)=>{
+  calls++;
+  const u=new URL(url);
+  assert.equal(u.origin+u.pathname,"https://app.notify.lk/api/v1/status");
+  const id=u.searchParams.get("user_id").slice("telemetry-canary-user-".length);
+  assert.match(id,/^[0-9a-f-]{36}$/);
+  assert.deepEqual(Object.fromEntries(u.searchParams),{user_id:"telemetry-canary-user-"+id,api_key:"telemetry-canary-key-"+id});
+  assert.equal(options.method,"GET");assert.equal(options.redirect,"error");assert.equal(options.cache,"no-store");
+  assert.deepEqual(options.headers,{Accept:"application/json"});assert.ok(options.signal instanceof AbortSignal);
+  assert.equal(options.body,undefined);
+  return {status:401,body:{cancel:async()=>{discarded++;}},text:async()=>assert.fail("never read provider body")};
+ }});
+ assert.equal(calls,1);assert.equal(discarded,1);
+ assert.deepEqual(result,{canaryId:result.canaryId,responseReceived:true,httpStatus:401});
+ assert.match(result.canaryId,/^[0-9a-f-]{36}$/);
+ assert.ok(!JSON.stringify(result).includes("telemetry-canary-key-"));
+});
+test("canary never treats a provider success body as actual account acceptance and never retries",async()=>{
+ for(const code of [200,400,429,500]){
+  let calls=0;
+  const r=await runNotifyLkTelemetryCanary({transport:async()=>{calls++;return {status:code,text:async()=>assert.fail("no provider body")};}});
+  assert.equal(calls,1);assert.equal(r.responseReceived,true);assert.equal(r.httpStatus,code);
+  assert.equal(r.active,undefined);assert.equal(r.balance,undefined);
+ }
+ let calls=0;
+ const r=await runNotifyLkTelemetryCanary({transport:async()=>{calls++;throw Error("secret URL");}});
+ assert.equal(calls,1);assert.equal(r.responseReceived,false);assert.equal(r.httpStatus,null);assert.ok(!JSON.stringify(r).includes("secret URL"));
 });

@@ -16,3 +16,6 @@ Redeploy only reviewed worker function with pinned dependency/lock, keep existin
 
 ## Tests
 Mocked handler and gateway tests verify auth separation, strict request, read-only transaction and commit order, no claim/send, failure redaction, disabled telemetry gate for manual status, manual dispatch and tick, positive/negative readiness. Existing disabled acceptance collection unchanged. Full existing CI, pinned Deno frozen check, SQL regression; hosted acceptance separately. 
+
+## Synthetic telemetry review follow-up
+See [MSG-05.4a telemetry canary](notify-lk-telemetry-canary.md) for the separate dummy-only request and bounded log review. The new canary flag defaults false and blocks real provider operations while enabled. A clean canary result is not automatic approval.

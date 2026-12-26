@@ -150,3 +150,66 @@ test("database probe failure and malformed result are redacted and never claim o
   assert.deepEqual(await run({handle},req({action:"database_check"})),{http:503,body:{status:"DATABASE_CHECK_FAILED"}});
  }
 });
+
+const canaryOff={enabled:false,statusCheckEnabled:false,scheduleEnabled:false,statusUrlTelemetryApproved:false,telemetryCanaryEnabled:false};
+const canaryOn={...canaryOff,telemetryCanaryEnabled:true};
+function canaryFixture(patch={},transportImpl){
+ const calls=[],controls=[];let config={...cfg,...canaryOff,schedulerToken,...patch};
+ const db=new Proxy({}, {get(){calls.push("database");throw Error("DB must not be used");}});
+ const handle=createNotifyLkWorkerHandler({readConfig:()=>config,db,canaryControl:id=>controls.push(id),transport:async(url,options)=>{
+  calls.push("transport");
+  const u=new URL(url);assert.equal(u.origin+u.pathname,"https://app.notify.lk/api/v1/status");
+  assert.equal(options.method,"GET");assert.equal(options.redirect,"error");
+  assert.match(u.searchParams.get("user_id"),/^telemetry-canary-user-/);
+  assert.match(u.searchParams.get("api_key"),/^telemetry-canary-key-/);
+  assert.ok(!url.includes(cfg.apiKey));
+  return transportImpl?transportImpl(url,options):{status:401};
+ }});
+ return {handle,calls,controls};
+}
+test("canary auth and strict shape reject before transport; default is disabled",async()=>{
+ const f=canaryFixture();
+ assert.deepEqual(await run(f,req({action:"telemetry_canary"})),{http:503,body:{status:"TELEMETRY_CANARY_DISABLED"}});
+ const g=canaryFixture(canaryOn);
+ assert.equal((await run(g,req({action:"telemetry_canary"},"wrong"))).body.status,"UNAUTHORIZED");
+ assert.equal((await run(g,tickFixture().request({action:"telemetry_canary"}))).body.status,"UNAUTHORIZED");
+ for(const extra of [{api_key:"override"},{user_id:"override"},{url:"https://example.invalid"},{canary_id:"override"}]){
+  assert.equal((await run(g,req({action:"telemetry_canary",...extra}))).body.status,"INVALID_REQUEST");
+ }
+ assert.deepEqual(f.calls,[]);assert.deepEqual(g.calls,[]);assert.deepEqual(g.controls,[]);
+});
+test("canary refuses if any live flag is enabled or unspecified",async()=>{
+ for(const flag of ["enabled","statusCheckEnabled","scheduleEnabled","statusUrlTelemetryApproved"]){
+  for(const value of [true,undefined]){
+   const f=canaryFixture({...canaryOn,[flag]:value});
+   assert.deepEqual(await run(f,req({action:"telemetry_canary"})),{http:503,body:{status:"TELEMETRY_CANARY_UNSAFE_CONFIGURATION"}});
+   assert.deepEqual(f.calls,[]);assert.deepEqual(f.controls,[]);
+  }
+ }
+});
+test("canary uses exactly one dummy GET, returns evidence and logs only UUID control",async()=>{
+ const f=canaryFixture(canaryOn);
+ const r=await run(f,req({action:"telemetry_canary"}));
+ assert.equal(r.http,200);
+ assert.deepEqual(r.body,{status:"TELEMETRY_CANARY_RESPONSE",canary_id:r.body.canary_id,synthetic_only:true,response_received:true,provider_http_status:401});
+ assert.match(r.body.canary_id,/^[0-9a-f-]{36}$/);assert.deepEqual(f.controls,[r.body.canary_id]);assert.deepEqual(f.calls,["transport"]);
+ assert.ok(!JSON.stringify(r).includes(cfg.apiKey));assert.ok(!JSON.stringify(r).includes("telemetry-canary-key-"));
+});
+test("canary failure returns bounded evidence with no error or retry",async()=>{
+ const f=canaryFixture(canaryOn,()=>{throw Error("secret URL");});
+ const r=await run(f,req({action:"telemetry_canary"}));
+ assert.deepEqual(r,{http:503,body:{status:"TELEMETRY_CANARY_UNCONFIRMED",canary_id:r.body.canary_id,synthetic_only:true,response_received:false,provider_http_status:null}});
+ assert.deepEqual(f.calls,["transport"]);assert.deepEqual(f.controls,[r.body.canary_id]);
+});
+test("canary enabled independently blocks actual status, manual and scheduled dispatch even with other flags enabled",async()=>{
+ const f=fixture({config:{telemetryCanaryEnabled:true}});
+ assert.equal((await run(f,req({action:"status"}))).body.status,"TELEMETRY_CANARY_ACTIVE");
+ assert.equal((await run(f)).body.status,"TELEMETRY_CANARY_ACTIVE");assert.deepEqual(f.calls,[]);
+ const tick=tickFixture({config:{telemetryCanaryEnabled:true}});
+ assert.equal((await run(tick,tick.request())).body.status,"TELEMETRY_CANARY_ACTIVE");assert.deepEqual(tick.calls,[]);
+});
+test("canary configuration change before transport is rejected",async()=>{
+ let reads=0,calls=0;
+ const handle=createNotifyLkWorkerHandler({readConfig:()=>({...cfg,...canaryOn,...(++reads>1?{statusCheckEnabled:true}:{})}),db:{},transport:async()=>{calls++;throw Error("unexpected");}});
+ assert.equal((await run({handle},req({action:"telemetry_canary"}))).body.status,"CONFIGURATION_CHANGED");assert.equal(calls,0);
+});
