@@ -50,6 +50,37 @@ export async function sendNotifyLkSms({ config, destination, message, transport 
   }
 }
 
+// Shared fixed-endpoint transport: the canary and real status use exactly the
+// same GET options and query parameter names. Never log its URL.
+function requestStatus(userId, apiKey, transport) {
+  const url = STATUS_ENDPOINT + "?" + new URLSearchParams({user_id:userId, api_key:apiKey});
+  return transport(url, {
+    method: "GET", headers: { Accept: "application/json" },
+    redirect: "error", cache: "no-store", signal: AbortSignal.timeout(10000)
+  });
+}
+
+// Deliberately invalid non-secret user ID and key, generated internally.
+// No configuration or caller-supplied credential is accepted. Never parse,
+// expose or log a provider body; HTTP response only establishes receipt.
+export async function runNotifyLkTelemetryCanary({transport}) {
+  const canaryId = crypto.randomUUID();
+  try {
+    const response = await requestStatus(
+      "telemetry-canary-user-" + canaryId,
+      "telemetry-canary-key-" + canaryId,
+      transport
+    );
+    const code = response.status;
+    // Do not read the body or allow it to escape the transport.
+    try { await response.body?.cancel(); } catch { /* discard, no retry */ }
+    if (Number.isInteger(code) && code >= 100 && code <= 599) {
+      return {canaryId, responseReceived:true, httpStatus:code};
+    }
+  } catch { /* never emit transport errors or the URL */ }
+  return {canaryId, responseReceived:false, httpStatus:null};
+}
+
 // Read-only preflight. Explicit opt-in independent of SMS enablement so a trusted
 // operator can check balance with dispatch disabled. GET requires credentials
 // in the URL per provider docs: never log, persist, redirect or cache that URL.
@@ -57,12 +88,8 @@ export async function getNotifyLkAccountStatus({ config, transport } = {}) {
   const unknown = reason => ({ outcome: "UNKNOWN", reason, active: null, balance: null });
   if (config?.statusCheckEnabled !== true) return unknown("STATUS_CHECK_DISABLED");
   if (!validCredentials(config) || typeof transport !== "function") return unknown("INVALID_CONFIG");
-  const url = STATUS_ENDPOINT + "?" + new URLSearchParams({user_id:config.userId, api_key:config.apiKey});
   try {
-    const response = await transport(url, {
-      method: "GET", headers: { Accept: "application/json" },
-      redirect: "error", cache: "no-store", signal: AbortSignal.timeout(10000)
-    });
+    const response = await requestStatus(config.userId, config.apiKey, transport);
     if (response.status !== 200) return unknown("UNCONFIRMED_HTTP");
     const raw = await response.text();
     if (raw.length > 8192) return unknown("UNCONFIRMED_RESPONSE");

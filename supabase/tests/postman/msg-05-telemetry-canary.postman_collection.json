@@ -1,0 +1,388 @@
+{
+  "info": {
+    "name": "MSG-05.4a — Synthetic telemetry canary (no SMS)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Run folder 1 while all five flags false. Folder 2 after explicitly enabling ONLY NOTIFY_LK_TELEMETRY_CANARY_ENABLED=true; all live flags must stay false. Set local opt-in true only for one manual run. Record returned canary_id and UTC time; then restore both false. HTTP 200 describes receipt of a dummy provider HTTP response, not valid account or telemetry approval. An unconfirmed request is not proof of absence of outbound logs. Never run automatically or repeat on uncertainty."
+  },
+  "variable": [
+    {
+      "key": "supabase_url",
+      "value": "https://gbyvposqacszorbagsuy.supabase.co"
+    },
+    {
+      "key": "notify_worker_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "notify_scheduler_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "notify_telemetry_canary_opt_in",
+      "value": "false"
+    }
+  ],
+  "item": [
+    {
+      "name": "1 — Disabled and unauthorized (run first)",
+      "item": [
+        {
+          "name": "Canary unauthorized",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401',()=>pm.response.to.have.status(401));",
+                  "pm.test('Status UNAUTHORIZED',()=>pm.expect(pm.response.json().status).to.eql('UNAUTHORIZED'));",
+                  "pm.test('No credential or provider payload fields',()=>{const b=pm.response.json(); ['user_id','api_key','url','destination','message_body','active','balance','worker_token','scheduler_token','error'].forEach(k=>pm.expect(b).not.to.have.property(k));});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"action\":\"telemetry_canary\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{supabase_url}}/functions/v1/notify-lk-worker",
+              "host": [
+                "{{supabase_url}}"
+              ],
+              "path": [
+                "functions",
+                "v1",
+                "notify-lk-worker"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Canary scheduler denied",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401',()=>pm.response.to.have.status(401));",
+                  "pm.test('Status UNAUTHORIZED',()=>pm.expect(pm.response.json().status).to.eql('UNAUTHORIZED'));",
+                  "pm.test('No credential or provider payload fields',()=>{const b=pm.response.json(); ['user_id','api_key','url','destination','message_body','active','balance','worker_token','scheduler_token','error'].forEach(k=>pm.expect(b).not.to.have.property(k));});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "x-notify-scheduler-token",
+                "value": "{{notify_scheduler_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"action\":\"telemetry_canary\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{supabase_url}}/functions/v1/notify-lk-worker",
+              "host": [
+                "{{supabase_url}}"
+              ],
+              "path": [
+                "functions",
+                "v1",
+                "notify-lk-worker"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Canary rejects caller credential override",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400',()=>pm.response.to.have.status(400));",
+                  "pm.test('Status INVALID_REQUEST',()=>pm.expect(pm.response.json().status).to.eql('INVALID_REQUEST'));",
+                  "pm.test('No credential or provider payload fields',()=>{const b=pm.response.json(); ['user_id','api_key','url','destination','message_body','active','balance','worker_token','scheduler_token','error'].forEach(k=>pm.expect(b).not.to.have.property(k));});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "x-notify-worker-token",
+                "value": "{{notify_worker_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"action\":\"telemetry_canary\",\"api_key\":\"dummy-override\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{supabase_url}}/functions/v1/notify-lk-worker",
+              "host": [
+                "{{supabase_url}}"
+              ],
+              "path": [
+                "functions",
+                "v1",
+                "notify-lk-worker"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Canary disabled",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 503',()=>pm.response.to.have.status(503));",
+                  "pm.test('Status TELEMETRY_CANARY_DISABLED',()=>pm.expect(pm.response.json().status).to.eql('TELEMETRY_CANARY_DISABLED'));",
+                  "pm.test('No credential or provider payload fields',()=>{const b=pm.response.json(); ['user_id','api_key','url','destination','message_body','active','balance','worker_token','scheduler_token','error'].forEach(k=>pm.expect(b).not.to.have.property(k));});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "x-notify-worker-token",
+                "value": "{{notify_worker_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"action\":\"telemetry_canary\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{supabase_url}}/functions/v1/notify-lk-worker",
+              "host": [
+                "{{supabase_url}}"
+              ],
+              "path": [
+                "functions",
+                "v1",
+                "notify-lk-worker"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Actual status remains disabled",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 503',()=>pm.response.to.have.status(503));",
+                  "pm.test('Status STATUS_CHECK_DISABLED',()=>pm.expect(pm.response.json().status).to.eql('STATUS_CHECK_DISABLED'));",
+                  "pm.test('No credential or provider payload fields',()=>{const b=pm.response.json(); ['user_id','api_key','url','destination','message_body','active','balance','worker_token','scheduler_token','error'].forEach(k=>pm.expect(b).not.to.have.property(k));});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "x-notify-worker-token",
+                "value": "{{notify_worker_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"action\":\"status\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{supabase_url}}/functions/v1/notify-lk-worker",
+              "host": [
+                "{{supabase_url}}"
+              ],
+              "path": [
+                "functions",
+                "v1",
+                "notify-lk-worker"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Dispatch remains disabled",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 503',()=>pm.response.to.have.status(503));",
+                  "pm.test('Status DISPATCH_DISABLED',()=>pm.expect(pm.response.json().status).to.eql('DISPATCH_DISABLED'));",
+                  "pm.test('No credential or provider payload fields',()=>{const b=pm.response.json(); ['user_id','api_key','url','destination','message_body','active','balance','worker_token','scheduler_token','error'].forEach(k=>pm.expect(b).not.to.have.property(k));});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "x-notify-worker-token",
+                "value": "{{notify_worker_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"action\":\"dispatch\",\"delivery_id\":\"00000000-0000-4000-8000-000000000001\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{supabase_url}}/functions/v1/notify-lk-worker",
+              "host": [
+                "{{supabase_url}}"
+              ],
+              "path": [
+                "functions",
+                "v1",
+                "notify-lk-worker"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2 — Synthetic outbound request (manual opt-in only)",
+      "item": [
+        {
+          "name": "Synthetic outbound status canary — one manual request",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('notify_telemetry_canary_opt_in') !== 'true') { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Status TELEMETRY_CANARY_RESPONSE',()=>pm.expect(pm.response.json().status).to.eql('TELEMETRY_CANARY_RESPONSE'));",
+                  "pm.test('No credential or provider payload fields',()=>{const b=pm.response.json(); ['user_id','api_key','url','destination','message_body','active','balance','worker_token','scheduler_token','error'].forEach(k=>pm.expect(b).not.to.have.property(k));});",
+                  "pm.test('Synthetic evidence only; response received',()=>{const b=pm.response.json(); pm.expect(b.synthetic_only).to.eql(true); pm.expect(b.response_received).to.eql(true); pm.expect(b.canary_id).to.match(/^[0-9a-f-]{36}$/); pm.expect(b.provider_http_status).to.be.a('number').and.within(100,599);});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "x-notify-worker-token",
+                "value": "{{notify_worker_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"action\":\"telemetry_canary\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{supabase_url}}/functions/v1/notify-lk-worker",
+              "host": [
+                "{{supabase_url}}"
+              ],
+              "path": [
+                "functions",
+                "v1",
+                "notify-lk-worker"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

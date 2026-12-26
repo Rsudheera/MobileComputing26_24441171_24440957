@@ -7,6 +7,7 @@ const env=(name:string)=>Deno.env.get(name);
 const readConfig=()=>({
  enabled:env("NOTIFY_LK_ENABLED")==="true",
  statusCheckEnabled:env("NOTIFY_LK_STATUS_CHECK_ENABLED")==="true",
+ telemetryCanaryEnabled:env("NOTIFY_LK_TELEMETRY_CANARY_ENABLED")==="true",
  statusUrlTelemetryApproved:env("NOTIFY_LK_STATUS_URL_TELEMETRY_APPROVED")==="true",
  scheduleEnabled:env("NOTIFY_LK_SCHEDULE_ENABLED")==="true",
  workerToken:env("NOTIFY_LK_WORKER_TOKEN"),
@@ -36,7 +37,8 @@ Deno.serve(async req=>{
   record:(input:Parameters<ReturnType<typeof gateway>["record"]>[0])=>gateway().record(input),
   tick:(input:Parameters<ReturnType<typeof gateway>["tick"]>[0])=>gateway().tick(input)
  };
- try{return await createNotifyLkWorkerHandler({readConfig,db,transport:fetch})(req);}
+ try{return await createNotifyLkWorkerHandler({readConfig,db,transport:fetch,
+  canaryControl:(id:string)=>console.info("notify_lk_telemetry_control:"+id)})(req);}
  catch{return new Response('{"status":"WORKER_UNAVAILABLE"}',{status:503,headers:{"content-type":"application/json","cache-control":"no-store"}});}
  finally{if(client){try{await client.end({timeout:1});}catch{/* no logs or retry */}}}
 });
