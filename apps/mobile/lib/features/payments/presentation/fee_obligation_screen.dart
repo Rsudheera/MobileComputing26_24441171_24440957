@@ -1,3 +1,8 @@
+import '../../students/data/student_repository.dart';
+import '../data/monthly_billing_repository.dart';
+import '../data/monthly_billing_intent_store.dart';
+import 'monthly_billing_screen.dart';
+import '../../classes/data/class_repository.dart';
 import 'package:tuition_mobile_app/features/cards/data/card_document_repository.dart';
 import 'package:tuition_mobile_app/features/cards/data/class_card_repository.dart';
 import 'package:tuition_mobile_app/features/cards/presentation/class_card_panel.dart';
@@ -17,7 +22,9 @@ class FeeObligationScreen extends StatefulWidget {
     required this.instituteId,required this.timezone,
     this.cashSource,this.intentStore,this.accountId,this.collectorId,
     this.historySource,this.receiptSource,this.cardSource,
-    this.cardDocumentSource,this.canNotifyCards=false});
+    this.cardDocumentSource,this.canNotifyCards=false,
+    this.billingSource,this.billingStore,this.classes,
+    this.billingStudents,this.isOwner=false});
   final FeeObligationSource source;
   final String instituteId,timezone;
   final CashPaymentSource? cashSource;
@@ -26,7 +33,11 @@ class FeeObligationScreen extends StatefulWidget {
   final PaymentReceiptSource? receiptSource;
   final ClassCardSource? cardSource;
   final CardDocumentSource? cardDocumentSource;
-  final bool canNotifyCards;
+  final bool canNotifyCards,isOwner;
+  final MonthlyBillingSource? billingSource;
+  final MonthlyBillingIntentStore? billingStore;
+  final ClassSource? classes;
+  final StudentSource? billingStudents;
   final String? accountId,collectorId;
   @override
   State<FeeObligationScreen> createState()=>_FeeObligationScreenState();
@@ -42,7 +53,7 @@ class _FeeObligationScreenState extends State<FeeObligationScreen>{
   String _selectionMessage='';
   bool _hasMore=false,_loadingMore=false;
   int _epoch=0;
-  bool _showHistory=false;
+  bool _showHistory=false,_showBilling=false;
   String get _currentMonth {
     final now=tz.TZDateTime.now(tz.getLocation(widget.timezone));
     return '${now.year.toString().padLeft(4,'0')}-${now.month.toString().padLeft(2,'0')}-01';
@@ -65,7 +76,7 @@ class _FeeObligationScreenState extends State<FeeObligationScreen>{
       _from=_currentMonth;_to=billingMonthAfter(_from,1);
       _filter='ALL';_studentId=null;_classId=null;_message='';
       _selectedPaymentIds.clear();_selectedPaymentStudent=null;
-      _showHistory=false;
+      _showHistory=false;_showBilling=false;
       _refresh();
     }
   }
@@ -151,7 +162,22 @@ class _FeeObligationScreenState extends State<FeeObligationScreen>{
   @override
   Widget build(BuildContext context)=>Center(child:ConstrainedBox(
     constraints:const BoxConstraints(maxWidth:920),
-    child:_showHistory&&widget.historySource!=null&&widget.receiptSource!=null
+    child:_showBilling&&widget.isOwner&&widget.billingSource!=null&&
+       widget.billingStore!=null&&widget.classes!=null&&
+       widget.accountId!=null&&widget.collectorId!=null
+      ? Column(children:[
+          Align(alignment:Alignment.centerLeft,child:TextButton.icon(
+            onPressed:(){setState((){_showBilling=false;_refresh();});},
+            icon:const Icon(Icons.arrow_back),
+            label:const Text('Fee obligations'))),
+          Expanded(child:MonthlyBillingScreen(
+            source:widget.billingSource!,store:widget.billingStore!,
+            classes:widget.classes!,studentSource:widget.billingStudents,
+            accountId:widget.accountId!,
+            instituteId:widget.instituteId,membershipId:widget.collectorId!,
+            timezone:widget.timezone,onCommitted:_refresh)),
+        ])
+      :_showHistory&&widget.historySource!=null&&widget.receiptSource!=null
       ? Column(children:[
           Align(alignment:Alignment.centerLeft,child:TextButton.icon(
             onPressed:()=>setState(()=>_showHistory=false),
@@ -162,6 +188,14 @@ class _FeeObligationScreenState extends State<FeeObligationScreen>{
             source:widget.historySource!,receipts:widget.receiptSource!)),
         ])
       :ListView(padding:const EdgeInsets.all(16),children:[
+      if(widget.isOwner&&widget.billingSource!=null&&
+          widget.billingStore!=null&&widget.classes!=null&&
+          widget.accountId!=null&&widget.collectorId!=null)
+        FilledButton.icon(
+          key:const ValueKey('open-monthly-billing'),
+          onPressed:()=>setState(()=>_showBilling=true),
+          icon:const Icon(Icons.receipt_long),
+          label:const Text('Generate monthly fees')),
       Row(children:[
         Expanded(child:Text('Fee obligations & balances',
           style:Theme.of(context).textTheme.headlineSmall)),
