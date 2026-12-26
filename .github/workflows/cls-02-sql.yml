@@ -824,3 +824,19 @@ jobs:
           set -euo pipefail
           docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci -1 < supabase/migrations/20261217103140_ins_03_institute_settings.sql
           docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci < supabase/tests/ins-03-institute-settings.sql
+      - name: Apply MSG-05.2 live dispatch fence and run isolated transaction regression
+        shell: bash
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci -1 < supabase/migrations/20261226101901_msg_05_live_dispatch_fence.sql
+          # The source writer uses transaction-start time (now()); exercise
+          # activation and producer transactions on an isolated disposable clone.
+          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres -c "create database msg05_ci template cls02_ci"
+          trap 'docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres -c "drop database if exists msg05_ci with (force)"' EXIT
+          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d msg05_ci < supabase/tests/msg-05-live-dispatch-fence.sql
+          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres -c "drop database msg05_ci with (force)"
+          trap - EXIT
+          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci -c "do \$\$ begin if exists(select 1 from app_private.notification_live_test_config) or exists(select 1 from app_private.notification_live_outcomes) or exists(select 1 from app_private.notification_dispatch_attempts) then raise exception 'MSG live fixtures persisted in baseline'; end if; end \$\$;"
+          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d cls02_ci < supabase/tests/sch-msg-session-notifications.sql
