@@ -131,7 +131,7 @@ class _ClassCardPanelState extends State<ClassCardPanel>{
           'Delivery status is never proof of actual email or WhatsApp delivery.'),
         if(_message!=null)Text(_message!),
         if(_loading||_busy)const LinearProgressIndicator(),
-        Row(children:[
+        Wrap(spacing:8,runSpacing:8,children:[
           TextButton.icon(onPressed:_busy||_loading?null:()=>_load(),
             icon:const Icon(Icons.refresh),label:const Text('Refresh card history')),
           if(_cards.isEmpty)
