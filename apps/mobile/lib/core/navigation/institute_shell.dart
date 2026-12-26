@@ -1,3 +1,5 @@
+import 'package:tuition_mobile_app/features/payments/data/monthly_billing_repository.dart';
+import 'package:tuition_mobile_app/features/payments/data/monthly_billing_intent_store.dart';
 import 'package:tuition_mobile_app/features/attendance/data/attendance_correction_repository.dart';
 import 'package:tuition_mobile_app/features/attendance/data/attendance_correction_intent_store.dart';
 import 'package:tuition_mobile_app/features/attendance/data/session_finalization_repository.dart';
@@ -78,6 +80,10 @@ class _InstituteShellState extends State<InstituteShell> {
   late final CashPaymentSource? _cashSource = widget.classSource is ClassRepository
       ? CashPaymentRepository((widget.classSource as ClassRepository).client) : null;
   final CashIntentStore _cashStore = SecureCashIntentStore();
+  final MonthlyBillingIntentStore _billingStore =
+      SecureMonthlyBillingIntentStore();
+  late final MonthlyBillingSource? _billingSource = widget.classSource is ClassRepository
+      ? MonthlyBillingRepository((widget.classSource as ClassRepository).client) : null;
   final AttendanceCorrectionIntentStore _correctionStore =
       SecureAttendanceCorrectionIntentStore();
   late final AttendanceCorrectionSource? _correctionSource = widget.classSource is ClassRepository
@@ -227,6 +233,8 @@ class _InstituteShellState extends State<InstituteShell> {
         institute.hasPermission('PAYMENT_RECORD')) {
       return FeeObligationScreen(key: ValueKey('payments-${institute.id}'),
         source: _obligationSource,instituteId: institute.id,timezone: institute.timezone,
+        billingSource:_billingSource,billingStore:_billingStore,
+        classes:widget.classSource,isOwner:institute.isOwner,
         cashSource:_cashSource,intentStore:_cashStore,
         historySource:_historySource,receiptSource:_receiptSource,
         cardSource:_cardSource,cardDocumentSource:_cardDocumentSource,

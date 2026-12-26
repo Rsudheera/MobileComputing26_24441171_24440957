@@ -3,7 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 const batchItemStatuses = {'READY', 'EXISTING', 'SKIPPED', 'BLOCKED'};
 
 bool validBillingMonth(String month) =>
-    RegExp(r'^\\d{4}-(0[1-9]|1[0-2])-01$').hasMatch(month) &&
+    RegExp(r'^\d{4}-(0[1-9]|1[0-2])-01$').hasMatch(month) &&
     DateTime.tryParse(month) != null;
 
 class BatchFeeItem {
@@ -93,7 +93,7 @@ class MonthlyBillingPreview {
     }
     final total = data['new_total']?.toString();
     if (total == null ||
-        !RegExp(r'^\\d+(\\.\\d{1,2})?$').hasMatch(total)) {
+        !RegExp(r'^\d+(\.\d{1,2})?$').hasMatch(total)) {
       throw const FormatException('Invalid new billing total');
     }
     return MonthlyBillingPreview(
