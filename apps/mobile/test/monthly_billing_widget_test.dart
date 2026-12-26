@@ -151,6 +151,7 @@ void main() {
     await tester.pumpWidget(app(fake, FakeStore()));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('bill-class-class-1')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('preview-monthly-billing')));
     await tester.pumpAndSettle();
     await reveal(tester, 'generate-monthly-billing');
@@ -168,6 +169,7 @@ void main() {
     await tester.pumpWidget(app(fake, store));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('bill-class-class-1')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('preview-monthly-billing')));
     await tester.pumpAndSettle();
     await reveal(tester, 'generate-monthly-billing');
