@@ -120,10 +120,10 @@ class _MonthlyBillingScreenState extends State<MonthlyBillingScreen>
     try {
       // Refuse any new preview/write if pending secure storage cannot be read.
       final pending = await widget.store.read(account, institute, membership);
-      if (!_valid(epoch, account, institute, membership)) return;
+      if (!_valid(epoch, account, institute, membership)) { return; }
       setState(() => _pending = pending);
       final classes = await widget.classes.load(institute);
-      if (!_valid(epoch, account, institute, membership)) return;
+      if (!_valid(epoch, account, institute, membership)) { return; }
       setState(() => _classes = classes.where((c) => !c.archived).toList());
     } catch (_) {
       if (_valid(epoch, account, institute, membership)) {
@@ -142,7 +142,7 @@ class _MonthlyBillingScreenState extends State<MonthlyBillingScreen>
   }
 
   void _toggleClass(String classId, bool selected) {
-    if (_busy || _submitting || _loadFailed || _pending != null) return;
+    if (_busy || _submitting || _loadFailed || _pending != null) { return; }
     setState(() {
       if (selected && _selected.length < 20) {
         _selected.add(classId);
@@ -157,7 +157,7 @@ class _MonthlyBillingScreenState extends State<MonthlyBillingScreen>
   Future<void> _loadStudentLabels(MonthlyBillingPreview preview,
       int epoch, String account, String institute, String membership) async {
     final src = widget.studentSource;
-    if (src == null) return;
+    if (src == null) { return; }
     final remaining = preview.items.map((i) => i.studentId).toSet();
     String? after;
     // Directory is cursor-paged and tenant-scoped. Never request private
@@ -165,13 +165,13 @@ class _MonthlyBillingScreenState extends State<MonthlyBillingScreen>
     for (var pageIndex = 0; pageIndex < 40 && remaining.isNotEmpty; pageIndex++) {
       final page = await src.directory(
         institute, search: '', status: 'ALL', after: after);
-      if (!_valid(epoch, account, institute, membership)) return;
+      if (!_valid(epoch, account, institute, membership)) { return; }
       for (final student in page.items) {
         if (remaining.remove(student.id)) {
           _studentLabels[student.id] = '${student.code} · ${student.name}';
         }
       }
-      if (!page.more) break;
+      if (!page.more) { break; }
       after = page.next;
     }
   }
@@ -180,7 +180,7 @@ class _MonthlyBillingScreenState extends State<MonthlyBillingScreen>
       _studentLabels[studentId] ?? 'Student ID: $studentId';
 
   Future<void> _loadPreview() async {
-    if (_busy || _submitting || _loadFailed || _pending != null || _selected.isEmpty) return;
+    if (_busy || _submitting || _loadFailed || _pending != null || _selected.isEmpty) { return; }
     final epoch = ++_epoch;
     final account = widget.accountId;
     final institute = widget.instituteId;
@@ -194,10 +194,10 @@ class _MonthlyBillingScreenState extends State<MonthlyBillingScreen>
     });
     try {
       final result = await widget.source.preview(institute, classes, month);
-      if (!_valid(epoch, account, institute, membership)) return;
+      if (!_valid(epoch, account, institute, membership)) { return; }
       if (month != _month ||
           classes.toSet().difference(_selected).isNotEmpty ||
-          _selected.difference(classes.toSet()).isNotEmpty) return;
+          _selected.difference(classes.toSet()).isNotEmpty) { return; }
       try {
         await _loadStudentLabels(result, epoch, account, institute, membership);
       } catch (_) {
@@ -226,7 +226,7 @@ class _MonthlyBillingScreenState extends State<MonthlyBillingScreen>
         preview == null || !preview.canGenerate ||
         preview.month != _month ||
         preview.classIds.toSet().difference(_selected).isNotEmpty ||
-        _selected.difference(preview.classIds.toSet()).isNotEmpty) return;
+        _selected.difference(preview.classIds.toSet()).isNotEmpty) { return; }
     final epoch = _epoch;
     final account = widget.accountId;
     final institute = widget.instituteId;
@@ -255,7 +255,7 @@ class _MonthlyBillingScreenState extends State<MonthlyBillingScreen>
     if (approved != true ||
         !_valid(epoch, account, institute, membership) ||
         _pending != null || _submitting || _busy ||
-        !identical(_preview, preview) || preview.month != _month) return;
+        !identical(_preview, preview) || preview.month != _month) { return; }
     final intent = BillingBatchIntent(
       accountId: account, instituteId: institute,
       membershipId: membership,
@@ -270,7 +270,7 @@ class _MonthlyBillingScreenState extends State<MonthlyBillingScreen>
     try {
       // Exact request and unmodified server preview are durable before write.
       await widget.store.write(intent);
-      if (!_valid(epoch, account, institute, membership)) return;
+      if (!_valid(epoch, account, institute, membership)) { return; }
       setState(() {
         _pending = intent;
         _confirmedNonWritingRejection = false;
@@ -290,7 +290,7 @@ class _MonthlyBillingScreenState extends State<MonthlyBillingScreen>
 
   Future<void> _retry() async {
     final pending = _pending;
-    if (pending == null || _busy || _submitting) return;
+    if (pending == null || _busy || _submitting) { return; }
     final epoch = _epoch;
     setState(() => _submitting = true);
     try {
@@ -306,12 +306,12 @@ class _MonthlyBillingScreenState extends State<MonthlyBillingScreen>
     try {
       final result = await widget.source.generate(intent);
       if (!_valid(epoch, intent.accountId, intent.instituteId,
-          intent.membershipId)) return;
+          intent.membershipId)) { return; }
       // A matching server COMPLETED acknowledgment permits clearing intent.
       await widget.store.clear(intent.accountId, intent.instituteId,
           intent.membershipId);
       if (!_valid(epoch, intent.accountId, intent.instituteId,
-          intent.membershipId)) return;
+          intent.membershipId)) { return; }
       setState(() {
         _pending = null;
         _confirmedNonWritingRejection = false;
@@ -346,7 +346,7 @@ class _MonthlyBillingScreenState extends State<MonthlyBillingScreen>
   Future<void> _discardRejected() async {
     final intent = _pending;
     if (intent == null || !_confirmedNonWritingRejection ||
-        _busy || _submitting) return;
+        _busy || _submitting) { return; }
     final epoch = _epoch;
     final confirmed = await showDialog<bool>(
       context: context,
@@ -365,13 +365,13 @@ class _MonthlyBillingScreenState extends State<MonthlyBillingScreen>
       ),
     );
     if (confirmed != true || !mounted || epoch != _epoch ||
-        !identical(intent, _pending)) return;
+        !identical(intent, _pending)) { return; }
     setState(() => _submitting = true);
     try {
       await widget.store.clear(intent.accountId, intent.instituteId,
           intent.membershipId);
       if (!_valid(epoch, intent.accountId, intent.instituteId,
-          intent.membershipId)) return;
+          intent.membershipId)) { return; }
       setState(() {
         _pending = null;
         _preview = null;
