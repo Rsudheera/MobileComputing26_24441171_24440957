@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {createNotifyLkWorkerHandler} from "./handler.mjs";
 const i="10000000-0000-4000-8000-000000000001",did="10000000-0000-4000-8000-000000000002",aid="10000000-0000-4000-8000-000000000003";
 const token="test_only_abcdefghijklmnopqrstuvwxyz_1234567890";
-const cfg={enabled:true,statusCheckEnabled:true,workerToken:token,userId:"123",apiKey:"fake-secret",senderId:"NotifyDEMO",instituteId:i,destination:"+94700000001",minBalance:5};
+const cfg={enabled:true,statusCheckEnabled:true,statusUrlTelemetryApproved:true,workerToken:token,userId:"123",apiKey:"fake-secret",senderId:"NotifyDEMO",instituteId:i,destination:"+94700000001",minBalance:5};
 const time=Date.parse("2026-12-26T10:00:00Z");
 function fixture(options={}){
  let config={...cfg,...options.config},calls=[],records=[];
@@ -42,7 +42,7 @@ test("method, authorization, invalid body, strict scope and disabled dispatch ne
 });
 test("explicit status preflight works with dispatch disabled, never returns credentials",async()=>{
  const f=fixture({config:{enabled:false}});
- assert.deepEqual(await run(f,req({action:"status"})),{http:200,body:{status:"ACCOUNT_STATUS",active:true,balance:20}});
+ assert.deepEqual(await run(f,req({action:"status"})),{http:200,body:{status:"ACCOUNT_STATUS",active:true,balance:20,minimum_balance:5,ready:true}});
  assert.deepEqual(f.calls,["status"]);
  const d=fixture({config:{statusCheckEnabled:false}});
  assert.equal((await run(d,req({action:"status"}))).body.status,"STATUS_CHECK_DISABLED");assert.deepEqual(d.calls,[]);
@@ -106,4 +106,47 @@ test("scheduled tick processes one freshly committed scoped claim",async()=>{
  const f=tickFixture({claim:{status:"STARTED",may_send:true,dispatch_mode:"NOTIFY_LK",institute_id:i,delivery_id:did,attempt_id:aid,destination:cfg.destination,sender_id:cfg.senderId,message_body:"Synthetic SMS",outcome_deadline:new Date(time+120000).toISOString()}});
  assert.equal((await run(f,f.request())).body.outcome,"ACCEPTED");
  assert.deepEqual(f.calls,["status","tick","check","send","record"]);
+});
+
+test("status preflight telemetry gate denies before any network, even when dispatch enabled",async()=>{
+ for(const enabled of [false,true]){
+  const f=fixture({config:{enabled,statusUrlTelemetryApproved:false}});
+  assert.deepEqual(await run(f,req({action:"status"})),{http:503,body:{status:"STATUS_TELEMETRY_NOT_APPROVED"}});
+  assert.deepEqual(f.calls,[]);
+  if(enabled){assert.equal((await run(f)).body.status,"STATUS_TELEMETRY_NOT_APPROVED");assert.deepEqual(f.calls,[]);}
+ }
+ const tick=tickFixture({config:{statusUrlTelemetryApproved:false}});
+ assert.equal((await run(tick,tick.request())).body.status,"STATUS_TELEMETRY_NOT_APPROVED");assert.deepEqual(tick.calls,[]);
+});
+test("status reports account readiness without touching queue or provider send",async()=>{
+ for(const [active,balance,ready] of [[true,5,true],[true,4,false],[false,20,false]]){
+  const f=fixture({config:{enabled:false},status:{status:"success",data:{active,acc_balance:balance}}});
+  assert.deepEqual(await run(f,req({action:"status"})),{http:200,body:{status:"ACCOUNT_STATUS",active,balance,minimum_balance:5,ready}});
+  assert.deepEqual(f.calls,["status"]);
+ }
+ const bad=fixture({config:{enabled:false,minBalance:0}});
+ assert.equal((await run(bad,req({action:"status"}))).body.status,"INVALID_CONFIGURATION");assert.deepEqual(bad.calls,[]);
+ const uncertain=fixture({config:{enabled:false},status:{status:"success",data:{active:true,acc_balance:"20",api_key:"fake-secret"}}});
+ assert.deepEqual(await run(uncertain,req({action:"status"})),{http:503,body:{status:"STATUS_UNCONFIRMED"}});
+ assert.deepEqual(uncertain.calls,["status"]);
+});
+test("database health is operator-only, strict and independent of disabled flags",async()=>{
+ const calls=[];
+ const db={health:async()=>{calls.push("health");return true;}};
+ const handle=createNotifyLkWorkerHandler({readConfig:()=>({...cfg,enabled:false,statusCheckEnabled:false,statusUrlTelemetryApproved:false,scheduleEnabled:false,schedulerToken}),db,transport:async()=>{throw new Error("provider call prohibited");}});
+ const f={handle};
+ const denied=await run(f,req({action:"database_check"},"wrong"));assert.equal(denied.body.status,"UNAUTHORIZED");
+ const scheduler=tickFixture();
+ const noOperator=scheduler.request({action:"database_check"});
+ assert.equal((await run(f,noOperator)).body.status,"UNAUTHORIZED");
+ assert.equal((await run(f,req({action:"database_check",institute_id:i}))).body.status,"INVALID_REQUEST");
+ assert.deepEqual(calls,[]);
+ assert.deepEqual(await run(f,req({action:"database_check"})),{http:200,body:{status:"DATABASE_READY",read_only:true,worker_identity_verified:true,restricted_permissions_verified:true,commit_confirmed:true}});
+ assert.deepEqual(calls,["health"]);
+});
+test("database probe failure and malformed result are redacted and never claim or send",async()=>{
+ for(const health of [undefined,async()=>false,async()=>({result:true}),async()=>{throw new Error("sensitive database URL");}]){
+  const handle=createNotifyLkWorkerHandler({readConfig:()=>({...cfg,enabled:false}),db:{health,claim:async()=>{assert.fail("claim");}},transport:async()=>{assert.fail("transport");}});
+  assert.deepEqual(await run({handle},req({action:"database_check"})),{http:503,body:{status:"DATABASE_CHECK_FAILED"}});
+ }
 });

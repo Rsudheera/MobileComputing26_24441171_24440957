@@ -7,6 +7,7 @@ const env=(name:string)=>Deno.env.get(name);
 const readConfig=()=>({
  enabled:env("NOTIFY_LK_ENABLED")==="true",
  statusCheckEnabled:env("NOTIFY_LK_STATUS_CHECK_ENABLED")==="true",
+ statusUrlTelemetryApproved:env("NOTIFY_LK_STATUS_URL_TELEMETRY_APPROVED")==="true",
  scheduleEnabled:env("NOTIFY_LK_SCHEDULE_ENABLED")==="true",
  workerToken:env("NOTIFY_LK_WORKER_TOKEN"),
  schedulerToken:env("NOTIFY_LK_SCHEDULER_TOKEN"),
@@ -29,6 +30,7 @@ Deno.serve(async req=>{
  let client:ReturnType<typeof connect>|undefined;
  const gateway=()=>createNotifyLkGateway(client??=connect());
  const db={
+  health:()=>gateway().health(),
   claim:(input:Parameters<ReturnType<typeof gateway>["claim"]>[0])=>gateway().claim(input),
   check:(input:Parameters<ReturnType<typeof gateway>["check"]>[0])=>gateway().check(input),
   record:(input:Parameters<ReturnType<typeof gateway>["record"]>[0])=>gateway().record(input),
